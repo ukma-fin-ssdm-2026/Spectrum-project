@@ -22,24 +22,23 @@ public class HotelServiceImpl implements HotelService {
   @Override
   public HotelSearchPage search(HotelSearchCriteria criteria) {
 <span class="fc" id="L24">    int offset = Math.multiplyExact(criteria.page(), criteria.limit());</span>
-<span class="fc" id="L25">    return new HotelSearchPage(</span>
-<span class="fc" id="L26">        repository.search(criteria, offset, criteria.limit()), repository.count(criteria));</span>
+<span class="fc" id="L25">    return repository.findPage(criteria, offset, criteria.limit());</span>
   }
 
   @Override
   public HotelMutationResult save(HotelRecord hotel) {
-<span class="fc" id="L31">    var existing = repository.findByName(hotel.name());</span>
-<span class="fc bfc" id="L32" title="All 2 branches covered.">    if (existing.isPresent()) {</span>
-<span class="fc" id="L33">      return new HotelMutationResult.NameConflict();</span>
+<span class="fc" id="L30">    var existing = repository.findByName(hotel.name());</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">    if (existing.isPresent()) {</span>
+<span class="fc" id="L32">      return new HotelMutationResult.NameConflict();</span>
     } else {
-<span class="fc" id="L35">      repository.add(hotel);</span>
-<span class="fc" id="L36">      return new HotelMutationResult.Success(hotel);</span>
+<span class="fc" id="L34">      repository.add(hotel);</span>
+<span class="fc" id="L35">      return new HotelMutationResult.Success(hotel);</span>
     }
   }
 
   @Override
   public Optional&lt;HotelRecord&gt; findById(UUID id) {
-<span class="nc" id="L42">    return repository.findById(id);</span>
+<span class="nc" id="L41">    return repository.findById(id);</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

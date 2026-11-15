@@ -121,6 +121,20 @@ public class RoomsRecord extends UpdatableRecordImpl<RoomsRecord> {
         return (RoomStatus) get(6);
     }
 
+    /**
+     * Setter for <code>public.rooms.booking_revision</code>.
+     */
+    public void setBookingRevision(Long value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>public.rooms.booking_revision</code>.
+     */
+    public Long getBookingRevision() {
+        return (Long) get(7);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -144,7 +158,7 @@ public class RoomsRecord extends UpdatableRecordImpl<RoomsRecord> {
     /**
      * Create a detached, initialised RoomsRecord
      */
-    public RoomsRecord(UUID id, UUID hotelId, String roomNumber, RoomType roomType, BigDecimal pricePerNight, String currency, RoomStatus roomStatus) {
+    public RoomsRecord(UUID id, UUID hotelId, String roomNumber, RoomType roomType, BigDecimal pricePerNight, String currency, RoomStatus roomStatus, Long bookingRevision) {
         super(Rooms.ROOMS);
 
         setId(id);
@@ -154,6 +168,7 @@ public class RoomsRecord extends UpdatableRecordImpl<RoomsRecord> {
         setPricePerNight(pricePerNight);
         setCurrency(currency);
         setRoomStatus(roomStatus);
+        setBookingRevision(bookingRevision);
         resetTouchedOnNotNull();
     }
 }

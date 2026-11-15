@@ -44,6 +44,96 @@ components:
         expiresIn:
           type: integer
           format: int64
+    Booking:
+      type: object
+      properties:
+        bookingId:
+          $ref: "#/components/schemas/UUID"
+        hotelId:
+          $ref: "#/components/schemas/UUID"
+        roomId:
+          $ref: "#/components/schemas/UUID"
+        clientId:
+          $ref: "#/components/schemas/UUID"
+        checkIn:
+          $ref: "#/components/schemas/LocalDate"
+        checkOut:
+          $ref: "#/components/schemas/LocalDate"
+        status:
+          type: string
+        checkInAt:
+          $ref: "#/components/schemas/Instant"
+        checkOutAt:
+          $ref: "#/components/schemas/Instant"
+        expiresAt:
+          $ref: "#/components/schemas/Instant"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        approvedAt:
+          $ref: "#/components/schemas/Instant"
+        cancelledAt:
+          $ref: "#/components/schemas/Instant"
+        cancellationReason:
+          type: string
+        pricePerNight:
+          type: number
+        currency:
+          type: string
+        totalPrice:
+          type: number
+    BookingPageResponse:
+      description: A page of bookings
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        currentPage:
+          type: integer
+          format: int32
+        limit:
+          type: integer
+          format: int32
+    BookingSettings:
+      description: Hotel booking policy; all fields are required when replacing the
+        policy
+      type: object
+      required:
+      - pendingBookingExpiration
+      - checkInTime
+      - timeZone
+      properties:
+        pendingBookingExpiration:
+          type: string
+          examples:
+          - PT24H
+        checkInTime:
+          type: string
+          examples:
+          - 15:00
+        timeZone:
+          type: string
+          examples:
+          - Europe/Kyiv
+    BookingStatus:
+      type: string
+      enum:
+      - PENDING
+      - APPROVED
+      - CANCELLED
+    CancelBooking:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
     CompleteWorkerRegistrationRequest:
       type: object
       required:
@@ -59,6 +149,22 @@ components:
           pattern: \S
           minLength: 12
           maxLength: 72
+    CreateBooking:
+      description: Room and stay dates for a new booking
+      type: object
+      required:
+      - roomId
+      - checkIn
+      - checkOut
+      properties:
+        roomId:
+          $ref: "#/components/schemas/UUID"
+        checkIn:
+          type: string
+          $ref: "#/components/schemas/LocalDate"
+        checkOut:
+          type: string
+          $ref: "#/components/schemas/LocalDate"
     CreateHotel:
       type: object
       required:
@@ -366,6 +472,11 @@ components:
         limit:
           type: integer
           format: int32
+        availableCountsByType:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
     RoomSortBy:
       description: Room field used to sort search results
       type: string
@@ -458,6 +569,9 @@ components:
 tags:
 - name: Authentication
   description: Account registration and login
+- name: Booking settings
+- name: Bookings
+  description: Booking requests and worker approval
 - name: Hotels
   description: Hotel management
 - name: Rooms
@@ -498,6 +612,207 @@ paths:
       security:
       - SecurityScheme:
         - ADMIN
+  /v1/api/bookings:
+    get:
+      summary: "List own bookings or, for workers, all bookings"
+      tags:
+      - Bookings
+      parameters:
+      - name: hotelId
+        in: query
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 1
+          default: 10
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+      - name: status
+        in: query
+        schema:
+          $ref: "#/components/schemas/BookingStatus"
+      responses:
+        "400":
+          description: Invalid request or stay dates
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "404":
+          description: Booking or room not found
+        "409":
+          description: Booking state or room availability conflict
+        "415":
+          description: Booking writes require application/json
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "200":
+          description: Paginated bookings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingPageResponse"
+      security:
+      - SecurityScheme:
+        - CLIENT
+        - WORKER
+    post:
+      summary: Request a booking
+      tags:
+      - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBooking"
+      responses:
+        "400":
+          description: Invalid request or stay dates
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "404":
+          description: Booking or room not found
+        "409":
+          description: Booking state or room availability conflict
+        "415":
+          description: Booking writes require application/json
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "201":
+          description: Booking created with price and policy snapshots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+      security:
+      - SecurityScheme:
+        - CLIENT
+  /v1/api/bookings/{bookingId}:
+    get:
+      summary: Fetch an own booking or any booking for workers
+      tags:
+      - Bookings
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "400":
+          description: Invalid request or stay dates
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "404":
+          description: Booking or room not found
+        "409":
+          description: Booking state or room availability conflict
+        "415":
+          description: Booking writes require application/json
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "200":
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+      security:
+      - SecurityScheme:
+        - CLIENT
+        - WORKER
+  /v1/api/bookings/{bookingId}/approve:
+    post:
+      summary: Approve a pending booking
+      tags:
+      - Bookings
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "400":
+          description: Invalid request or stay dates
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "404":
+          description: Booking or room not found
+        "409":
+          description: Booking state or room availability conflict
+        "415":
+          description: Booking writes require application/json
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "200":
+          description: Booking approved or already approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+      security:
+      - SecurityScheme:
+        - WORKER
+  /v1/api/bookings/{bookingId}/cancel:
+    post:
+      summary: Cancel an own booking before check-in or any booking for workers
+      tags:
+      - Bookings
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelBooking"
+        required: false
+      responses:
+        "400":
+          description: Invalid request or stay dates
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "404":
+          description: Booking or room not found
+        "409":
+          description: Booking state or room availability conflict
+        "415":
+          description: Booking writes require application/json
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "200":
+          description: Booking cancelled or already cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+      security:
+      - SecurityScheme:
+        - CLIENT
+        - WORKER
   /v1/api/hotels:
     get:
       summary: Fetch all hotels
@@ -672,6 +987,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationError"
+  /v1/api/hotels/{hotelId}/booking-settings:
+    put:
+      summary: Replace hotel booking settings
+      tags:
+      - Booking settings
+      parameters:
+      - name: hotelId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingSettings"
+      responses:
+        "400":
+          description: "Invalid duration, check-in time or time zone"
+        "401":
+          description: Login required
+        "403":
+          description: Administrator role required
+        "404":
+          description: Hotel not found
+        "503":
+          description: Hotel settings temporarily unavailable
+        "200":
+          description: Hotel booking policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSettings"
+      security:
+      - SecurityScheme:
+        - ADMIN
+    get:
+      summary: Fetch hotel booking settings
+      tags:
+      - Booking settings
+      parameters:
+      - name: hotelId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "400":
+          description: "Invalid duration, check-in time or time zone"
+        "401":
+          description: Login required
+        "403":
+          description: Administrator role required
+        "404":
+          description: Hotel not found
+        "503":
+          description: Hotel settings temporarily unavailable
+        "200":
+          description: Hotel booking policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSettings"
+      security:
+      - SecurityScheme:
+        - ADMIN
   /v1/api/hotels/{hotelId}/rooms:
     get:
       summary: Fetch rooms
@@ -864,7 +1246,7 @@ paths:
         "404":
           description: Room or hotel not found
         "409":
-          description: Room with such number already exists
+          description: Room number conflict or room has current or future bookings
         "401":
           description: Login required
         "403":
@@ -985,7 +1367,7 @@ paths:
           description: "Invitation is invalid, expired, or already used"
 info:
   title: spectrum-app API
-  version: 0.2.1
+  version: 0.3.0
 servers:
 - url: http://localhost:8080
   description: Auto generated value

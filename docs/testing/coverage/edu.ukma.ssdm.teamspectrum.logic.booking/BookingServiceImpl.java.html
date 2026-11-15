@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">BookingServiceImpl.java</span></div><h1>BookingServiceImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepositoryImpl;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.jooq.DSLContext;
+
+@ApplicationScoped
+public class BookingServiceImpl implements BookingService {
+  private final BookingRepositoryImpl repository;
+  private final HotelRepositoryImpl hotels;
+  private final RoomRepositoryImpl rooms;
+  private final RetryingTransactions transactions;
+  private final Clock clock;
+
+  @Inject
+  @SuppressFBWarnings(
+      value = &quot;EI_EXPOSE_REP2&quot;,
+      justification = &quot;CDI injects intentionally shared repository and transaction dependencies&quot;)
+  public BookingServiceImpl(
+      BookingRepositoryImpl repository,
+      HotelRepositoryImpl hotels,
+      RoomRepositoryImpl rooms,
+      RetryingTransactions transactions,
+<span class="fc" id="L34">      Clock clock) {</span>
+<span class="fc" id="L35">    this.repository = repository;</span>
+<span class="fc" id="L36">    this.hotels = hotels;</span>
+<span class="fc" id="L37">    this.rooms = rooms;</span>
+<span class="fc" id="L38">    this.transactions = transactions;</span>
+<span class="fc" id="L39">    this.clock = clock;</span>
+<span class="fc" id="L40">  }</span>
+
+  public BookingMutationResult create(UUID clientId, CreateBookingCommand command) {
+<span class="fc" id="L43">    return transactions.execute(</span>
+<span class="fc" id="L44">        tx -&gt; createInTransaction(tx, clientId, command),</span>
+        BookingMutationResult.TemporarilyUnavailable::new);
+  }
+
+  private BookingMutationResult createInTransaction(
+      DSLContext tx, UUID clientId, CreateBookingCommand command) {
+<span class="fc" id="L50">    var hotelId = rooms.findHotelId(tx, command.roomId());</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">    if (hotelId.isEmpty()) return new BookingMutationResult.NotFound();</span>
+<span class="fc" id="L52">    var inventory = lockInventory(tx, hotelId.orElseThrow(), command.roomId(), false);</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">    if (inventory.isEmpty()) return new BookingMutationResult.NotFound();</span>
+<span class="fc" id="L54">    var locked = inventory.orElseThrow();</span>
+    var booking =
+<span class="fc" id="L56">        BookingFactory.create(</span>
+<span class="fc" id="L57">            UUID.randomUUID(), clientId, command, locked.snapshot(), locked.now());</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">    if (booking.isEmpty()) return new BookingMutationResult.Conflict();</span>
+<span class="fc" id="L59">    expireRoom(tx, command.roomId(), locked.now(), Integer.MAX_VALUE);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">    if (repository.hasOverlap(tx, command, locked.now()))</span>
+<span class="fc" id="L61">      return new BookingMutationResult.Conflict();</span>
+<span class="fc" id="L62">    repository.insert(tx, booking.orElseThrow());</span>
+<span class="fc" id="L63">    return new BookingMutationResult.Success(booking.orElseThrow());</span>
+  }
+
+  private Optional&lt;LockedInventory&gt; lockInventory(
+      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
+<span class="fc" id="L68">    var hotel = hotels.lockForBooking(tx, hotelId, skipLocked);</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">    if (hotel.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L70">    var room = rooms.lockForBooking(tx, hotelId, roomId, skipLocked);</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">    if (room.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L72">    var settings = hotel.orElseThrow();</span>
+<span class="fc" id="L73">    var physicalRoom = room.orElseThrow();</span>
+<span class="fc" id="L74">    var snapshot =</span>
+        new BookingFactory.InventorySnapshot(
+<span class="fc" id="L76">            settings.hotelId(),</span>
+<span class="fc" id="L77">            physicalRoom.active(),</span>
+<span class="fc" id="L78">            settings.pendingBookingExpirationSeconds(),</span>
+<span class="fc" id="L79">            settings.checkInTime(),</span>
+<span class="fc" id="L80">            settings.timeZone(),</span>
+<span class="fc" id="L81">            physicalRoom.pricePerNight(),</span>
+<span class="fc" id="L82">            physicalRoom.currency());</span>
+    // Locks and the revision write must complete before time-sensitive decisions are sampled.
+<span class="fc" id="L84">    return Optional.of(new LockedInventory(snapshot, clock.instant()));</span>
+  }
+
+  public BookingMutationResult approve(UUID bookingId) {
+<span class="fc" id="L88">    return transactions.execute(</span>
+        tx -&gt;
+<span class="fc" id="L90">            changeInTransaction(</span>
+                tx,
+                bookingId,
+                (booking, now) -&gt;
+<span class="pc bpc" id="L94" title="1 of 3 branches missed.">                    switch (BookingPolicy.approval(booking)) {</span>
+<span class="nc" id="L95">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
+<span class="fc" id="L96">                      case CONFLICT, FORBIDDEN -&gt; new BookingMutationResult.Conflict();</span>
+<span class="fc" id="L97">                      case APPLY -&gt; persistLifecycle(tx, BookingPolicy.approved(booking, now));</span>
+                    }),
+        BookingMutationResult.TemporarilyUnavailable::new);
+  }
+
+  public BookingMutationResult cancel(
+      UUID bookingId, BookingActor actor, CancelBookingCommand command) {
+<span class="fc" id="L104">    return transactions.execute(</span>
+        tx -&gt;
+<span class="fc" id="L106">            changeInTransaction(</span>
+                tx,
+                bookingId,
+                (booking, now) -&gt;
+<span class="pc bpc" id="L110" title="2 of 4 branches missed.">                    switch (BookingPolicy.cancellation(booking, actor, now)) {</span>
+<span class="nc" id="L111">                      case FORBIDDEN -&gt; new BookingMutationResult.Forbidden();</span>
+<span class="nc" id="L112">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
+<span class="fc" id="L113">                      case CONFLICT -&gt; new BookingMutationResult.Conflict();</span>
+                      case APPLY -&gt;
+<span class="fc" id="L115">                          persistLifecycle(</span>
+<span class="fc" id="L116">                              tx, BookingPolicy.cancelled(booking, now, command.reason()));</span>
+                    }),
+        BookingMutationResult.TemporarilyUnavailable::new);
+  }
+
+  private BookingMutationResult changeInTransaction(
+      DSLContext tx, UUID bookingId, Change operation) {
+<span class="fc" id="L123">    var identity = repository.findInventory(tx, bookingId);</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">    if (identity.isEmpty()) return new BookingMutationResult.NotFound();</span>
+<span class="fc" id="L125">    var ids = identity.orElseThrow();</span>
+<span class="fc" id="L126">    var inventory = lockInventory(tx, ids.hotelId(), ids.roomId(), false);</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">    if (inventory.isEmpty()) return new BookingMutationResult.NotFound();</span>
+<span class="fc" id="L128">    Instant now = inventory.orElseThrow().now();</span>
+<span class="fc" id="L129">    expireRoom(tx, ids.roomId(), now, Integer.MAX_VALUE);</span>
+<span class="fc" id="L130">    var booking = repository.findByIdForUpdate(tx, bookingId);</span>
+<span class="fc" id="L131">    return booking</span>
+<span class="fc" id="L132">        .map(value -&gt; operation.apply(BookingPolicy.effective(value, now), now))</span>
+<span class="fc" id="L133">        .orElseGet(BookingMutationResult.NotFound::new);</span>
+  }
+
+  private BookingMutationResult persistLifecycle(DSLContext tx, BookingRecord booking) {
+<span class="fc" id="L137">    repository.persistLifecycle(tx, booking);</span>
+<span class="fc" id="L138">    return new BookingMutationResult.Success(booking);</span>
+  }
+
+  public BookingLookupResult findById(UUID bookingId, BookingActor actor) {
+<span class="fc" id="L142">    return transactions.execute(</span>
+        tx -&gt; {
+<span class="fc" id="L144">          var row = repository.findById(tx, bookingId);</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">          if (row.isEmpty()) return new BookingLookupResult.NotFound();</span>
+<span class="fc" id="L146">          var booking = BookingPolicy.effective(row.orElseThrow(), clock.instant());</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">          return BookingPolicy.visibleTo(booking, actor)</span>
+<span class="fc" id="L148">              ? new BookingLookupResult.Found(booking)</span>
+<span class="fc" id="L149">              : new BookingLookupResult.Forbidden();</span>
+        },
+        BookingLookupResult.TemporarilyUnavailable::new);
+  }
+
+  public BookingPageResult findPage(
+      BookingActor actor, BookingSearchCriteria criteria, int offset, int limit) {
+<span class="fc" id="L156">    return transactions.execute(</span>
+        tx -&gt; {
+<span class="fc" id="L158">          Instant now = clock.instant();</span>
+<span class="fc" id="L159">          var page =</span>
+<span class="fc" id="L160">              repository.findPage(</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">                  tx, actor.worker() ? null : actor.userId(), criteria, offset, limit, now);</span>
+<span class="fc" id="L162">          var effective =</span>
+<span class="fc" id="L163">              page.bookings().stream()</span>
+<span class="fc" id="L164">                  .map(booking -&gt; BookingPolicy.effective(booking, now))</span>
+<span class="fc" id="L165">                  .toList();</span>
+<span class="fc" id="L166">          return new BookingPageResult.Success(new BookingPage(effective, page.total()));</span>
+        },
+        BookingPageResult.TemporarilyUnavailable::new);
+  }
+
+  public BookingExpirationResult expireDueBookings(int batchSize) {
+<span class="nc" id="L172">    Optional&lt;List&lt;BookingRepositoryImpl.InventoryIdentity&gt;&gt; due =</span>
+<span class="nc" id="L173">        transactions.execute(</span>
+<span class="nc" id="L174">            tx -&gt; Optional.of(repository.findDueRooms(tx, batchSize, clock.instant())),</span>
+            Optional::empty);
+<span class="nc bnc" id="L176" title="All 2 branches missed.">    if (due.isEmpty()) return new BookingExpirationResult.TemporarilyUnavailable(0);</span>
+<span class="nc" id="L177">    int expired = 0;</span>
+<span class="nc bnc" id="L178" title="All 2 branches missed.">    for (var room : due.orElseThrow()) {</span>
+<span class="nc" id="L179">      int remaining = batchSize - expired;</span>
+<span class="nc bnc" id="L180" title="All 2 branches missed.">      if (remaining &lt;= 0) break;</span>
+<span class="nc" id="L181">      Optional&lt;Integer&gt; changed =</span>
+<span class="nc" id="L182">          transactions.execute(</span>
+              tx -&gt; {
+<span class="nc" id="L184">                var inventory = lockInventory(tx, room.hotelId(), room.roomId(), true);</span>
+<span class="nc" id="L185">                return Optional.of(</span>
+                    inventory
+<span class="nc" id="L187">                        .map(locked -&gt; expireRoom(tx, room.roomId(), locked.now(), remaining))</span>
+<span class="nc" id="L188">                        .orElse(0));</span>
+              },
+              Optional::empty);
+<span class="nc bnc" id="L191" title="All 2 branches missed.">      if (changed.isEmpty()) return new BookingExpirationResult.TemporarilyUnavailable(expired);</span>
+<span class="nc" id="L192">      expired += changed.orElseThrow();</span>
+<span class="nc" id="L193">    }</span>
+<span class="nc" id="L194">    return new BookingExpirationResult.Success(expired);</span>
+  }
+
+  private int expireRoom(DSLContext tx, UUID roomId, Instant now, int limit) {
+<span class="fc" id="L198">    return repository.expireRoom(tx, roomId, now, limit, BookingPolicy.EXPIRATION_REASON);</span>
+  }
+
+<span class="fc" id="L201">  private record LockedInventory(BookingFactory.InventorySnapshot snapshot, Instant now) {}</span>
+
+  private interface Change {
+    BookingMutationResult apply(BookingRecord booking, Instant now);
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

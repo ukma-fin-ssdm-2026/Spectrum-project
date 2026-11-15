@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">BookingPolicy.java</span></div><h1>BookingPolicy.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import java.time.Instant;
+
+/** Pure lifecycle and visibility rules shared by persisted and effective booking views. */
+public final class BookingPolicy {
+  public static final String EXPIRATION_REASON = &quot;PENDING_EXPIRED&quot;;
+
+  private BookingPolicy() {}
+
+<span class="fc" id="L12">  public enum Decision {</span>
+<span class="fc" id="L13">    APPLY,</span>
+<span class="fc" id="L14">    UNCHANGED,</span>
+<span class="fc" id="L15">    FORBIDDEN,</span>
+<span class="fc" id="L16">    CONFLICT</span>
+  }
+
+  public static boolean visibleTo(BookingRecord booking, BookingActor actor) {
+<span class="fc bfc" id="L20" title="All 4 branches covered.">    return actor.worker() || booking.clientId().equals(actor.userId());</span>
+  }
+
+  public static boolean expired(BookingRecord booking, Instant now) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">    return booking.status() == BookingStatus.PENDING</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        &amp;&amp; booking.expiresAt() != null</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        &amp;&amp; !now.isBefore(booking.expiresAt());</span>
+  }
+
+  public static BookingRecord effective(BookingRecord booking, Instant now) {
+<span class="fc bfc" id="L30" title="All 2 branches covered.">    return expired(booking, now)</span>
+<span class="fc" id="L31">        ? cancelled(booking, booking.expiresAt(), EXPIRATION_REASON)</span>
+<span class="fc" id="L32">        : booking;</span>
+  }
+
+  public static Decision approval(BookingRecord booking) {
+<span class="fc bfc" id="L36" title="All 3 branches covered.">    return switch (booking.status()) {</span>
+<span class="fc" id="L37">      case APPROVED -&gt; Decision.UNCHANGED;</span>
+<span class="fc" id="L38">      case PENDING -&gt; Decision.APPLY;</span>
+<span class="fc" id="L39">      case CANCELLED -&gt; Decision.CONFLICT;</span>
+    };
+  }
+
+  public static Decision cancellation(BookingRecord booking, BookingActor actor, Instant now) {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">    if (!visibleTo(booking, actor)) return Decision.FORBIDDEN;</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">    if (booking.status() == BookingStatus.CANCELLED) return Decision.UNCHANGED;</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">    if (!actor.worker() &amp;&amp; !now.isBefore(booking.checkInAt())) return Decision.CONFLICT;</span>
+<span class="fc" id="L47">    return Decision.APPLY;</span>
+  }
+
+  public static BookingRecord approved(BookingRecord booking, Instant now) {
+<span class="fc" id="L51">    return changed(</span>
+<span class="fc" id="L52">        booking, BookingStatus.APPROVED, now, booking.cancelledAt(), booking.cancellationReason());</span>
+  }
+
+  public static BookingRecord cancelled(BookingRecord booking, Instant now, String reason) {
+<span class="fc" id="L56">    return changed(booking, BookingStatus.CANCELLED, booking.approvedAt(), now, reason);</span>
+  }
+
+  private static BookingRecord changed(
+      BookingRecord b,
+      BookingStatus status,
+      Instant approvedAt,
+      Instant cancelledAt,
+      String reason) {
+<span class="fc" id="L65">    return new BookingRecord(</span>
+<span class="fc" id="L66">        b.id(),</span>
+<span class="fc" id="L67">        b.hotelId(),</span>
+<span class="fc" id="L68">        b.roomId(),</span>
+<span class="fc" id="L69">        b.clientId(),</span>
+<span class="fc" id="L70">        b.checkIn(),</span>
+<span class="fc" id="L71">        b.checkOut(),</span>
+        status,
+<span class="fc" id="L73">        b.checkInAt(),</span>
+<span class="fc" id="L74">        b.checkOutAt(),</span>
+<span class="fc" id="L75">        b.expiresAt(),</span>
+<span class="fc" id="L76">        b.createdAt(),</span>
+        approvedAt,
+        cancelledAt,
+        reason,
+<span class="fc" id="L80">        b.pricePerNight(),</span>
+<span class="fc" id="L81">        b.currency(),</span>
+<span class="fc" id="L82">        b.totalPrice());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

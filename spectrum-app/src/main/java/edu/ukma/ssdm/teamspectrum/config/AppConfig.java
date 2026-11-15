@@ -3,14 +3,37 @@ package edu.ukma.ssdm.teamspectrum.config;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.NonNegativeDuration;
 import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
+import java.time.Duration;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /** Immutable application settings, assembled once at startup. */
-public record AppConfig(JwtConfig jwt, DbConfig db) {
+public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking) {
   public AppConfig {
     Objects.requireNonNull(jwt, "JWT configuration must not be null");
     Objects.requireNonNull(db, "Database configuration must not be null");
+    Objects.requireNonNull(booking, "Booking configuration must not be null");
+  }
+
+  public record BookingConfig(
+      PositiveDuration lockTimeout,
+      PositiveDuration retryBudget,
+      int expirationBatchSize,
+      boolean expirationEnabled) {
+    public BookingConfig {
+      Objects.requireNonNull(lockTimeout, "Inventory lock timeout must not be null");
+      Objects.requireNonNull(retryBudget, "Inventory retry budget must not be null");
+      if (lockTimeout.value().toMillis() < 1 || retryBudget.value().toMillis() < 1) {
+        throw new IllegalArgumentException("Inventory timeouts must be at least one millisecond");
+      }
+      // Monotonic deadline arithmetic requires a representable positive nanosecond budget.
+      if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0) {
+        throw new ArithmeticException("Inventory retry budget exceeds the nanosecond range");
+      }
+      if (expirationBatchSize < 1) {
+        throw new IllegalArgumentException("Expiration batch size must be positive");
+      }
+    }
   }
 
   public record JwtConfig(String secret, String issuer, PositiveDuration tokenLifetime) {

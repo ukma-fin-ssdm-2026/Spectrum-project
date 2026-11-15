@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.room</a> &gt; <span class="el_source">RoomRepositoryImpl.java</span></div><h1>RoomRepositoryImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.room</a> &gt; <span class="el_source">RoomRepositoryImpl.java</span></div><h1>RoomRepositoryImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.room;
 
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
@@ -9,14 +9,20 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomAmenitiesRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DBUtils;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DatabaseTimeoutPredicate;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import io.smallrye.faulttolerance.api.RetryWhen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -25,38 +31,49 @@ import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jooq.*;
 import org.jooq.impl.DSL;
 
-<span class="fc" id="L28">@ApplicationScoped</span>
+<span class="fc" id="L34">@ApplicationScoped</span>
 public class RoomRepositoryImpl implements RoomRepository {
 
   private final DSLContext dsl;
   private final DbConfig dbConfig;
+  private final Clock clock;
+  private final RetryingTransactions transactions;
+  private final HotelRepositoryImpl hotels;
 
   @Inject
   @SuppressFBWarnings(
       value = &quot;EI_EXPOSE_REP2&quot;,
       justification = &quot;DSLContext is an intentionally shared injected database dependency.&quot;)
-<span class="fc" id="L38">  public RoomRepositoryImpl(DSLContext dsl, DbConfig dbConfig) {</span>
-<span class="fc" id="L39">    this.dsl = dsl;</span>
-<span class="fc" id="L40">    this.dbConfig = dbConfig;</span>
-<span class="fc" id="L41">  }</span>
+  public RoomRepositoryImpl(
+      DSLContext dsl,
+      DbConfig dbConfig,
+      Clock clock,
+      RetryingTransactions transactions,
+<span class="fc" id="L52">      HotelRepositoryImpl hotels) {</span>
+<span class="fc" id="L53">    this.dsl = dsl;</span>
+<span class="fc" id="L54">    this.dbConfig = dbConfig;</span>
+<span class="fc" id="L55">    this.clock = clock;</span>
+<span class="fc" id="L56">    this.transactions = transactions;</span>
+<span class="fc" id="L57">    this.hotels = hotels;</span>
+<span class="fc" id="L58">  }</span>
 
   private static RoomsRecord mkRoomsRecord(UUID hotelId, CreateRoomCommand request) {
-<span class="fc" id="L44">    return mkRoomsRecord(</span>
+<span class="fc" id="L61">    return mkRoomsRecord(</span>
         hotelId,
-<span class="fc" id="L46">        request.roomId(),</span>
-<span class="fc" id="L47">        request.roomNumber(),</span>
-<span class="fc" id="L48">        request.roomType(),</span>
-<span class="fc" id="L49">        request.pricePerNight(),</span>
-<span class="fc" id="L50">        request.roomStatus());</span>
+<span class="fc" id="L63">        request.roomId(),</span>
+<span class="fc" id="L64">        request.roomNumber(),</span>
+<span class="fc" id="L65">        request.roomType(),</span>
+<span class="fc" id="L66">        request.pricePerNight(),</span>
+<span class="fc" id="L67">        request.roomStatus());</span>
   }
 
   private static edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType mkRoomType(RoomType roomType) {
-<span class="fc" id="L54">    return edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType.valueOf(roomType.name());</span>
+<span class="fc" id="L71">    return edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType.valueOf(roomType.name());</span>
   }
 
   private static edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus mkRoomStatus(
       RoomStatus roomStatus) {
-<span class="fc" id="L59">    return edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.valueOf(roomStatus.name());</span>
+<span class="fc" id="L76">    return edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.valueOf(roomStatus.name());</span>
   }
 
   private static RoomsRecord mkRoomsRecord(
@@ -66,19 +83,20 @@ public class RoomRepositoryImpl implements RoomRepository {
       RoomType roomType,
       org.javamoney.moneta.Money pricePerNight,
       RoomStatus roomStatus) {
-<span class="fc" id="L69">    return new RoomsRecord(</span>
-        roomId,
-        hotelId,
-        roomNumber,
-<span class="fc" id="L73">        mkRoomType(roomType),</span>
-<span class="fc" id="L74">        pricePerNight.getNumber().numberValueExact(BigDecimal.class),</span>
-<span class="fc" id="L75">        pricePerNight.getCurrency().getCurrencyCode(),</span>
-<span class="fc" id="L76">        mkRoomStatus(roomStatus));</span>
+<span class="fc" id="L86">    var record = new RoomsRecord();</span>
+<span class="fc" id="L87">    record.setId(roomId);</span>
+<span class="fc" id="L88">    record.setHotelId(hotelId);</span>
+<span class="fc" id="L89">    record.setRoomNumber(roomNumber);</span>
+<span class="fc" id="L90">    record.setRoomType(mkRoomType(roomType));</span>
+<span class="fc" id="L91">    record.setPricePerNight(pricePerNight.getNumber().numberValueExact(BigDecimal.class));</span>
+<span class="fc" id="L92">    record.setCurrency(pricePerNight.getCurrency().getCurrencyCode());</span>
+<span class="fc" id="L93">    record.setRoomStatus(mkRoomStatus(roomStatus));</span>
+<span class="fc" id="L94">    return record;</span>
   }
 
   private static SelectConditionStep&lt;Record1&lt;UUID&gt;&gt; selectHotelById(
       DSLContext context, UUID hotelId) {
-<span class="fc" id="L81">    return context.select(HOTELS.ID).from(HOTELS).where(HOTELS.ID.eq(hotelId));</span>
+<span class="fc" id="L99">    return context.select(HOTELS.ID).from(HOTELS).where(HOTELS.ID.eq(hotelId));</span>
   }
 
   @Override
@@ -86,119 +104,128 @@ public class RoomRepositoryImpl implements RoomRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public RoomMutationResult create(UUID hotelId, CreateRoomCommand request) {
-<span class="fc" id="L89">    var record = mkRoomsRecord(hotelId, request);</span>
-<span class="fc" id="L90">    return dsl.transactionResult(</span>
+<span class="fc" id="L107">    var record = mkRoomsRecord(hotelId, request);</span>
+<span class="fc" id="L108">    return dsl.transactionResult(</span>
         configuration -&gt; {
-<span class="fc" id="L92">          DSLContext tx = DSL.using(configuration);</span>
-<span class="fc" id="L93">          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());</span>
-<span class="fc" id="L94">          var hotelExists =</span>
-<span class="fc" id="L95">              selectHotelById(tx, hotelId)</span>
-<span class="fc" id="L96">                  .forKeyShare()</span>
-<span class="fc" id="L97">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L98">                  .fetchOptional()</span>
-<span class="fc" id="L99">                  .isPresent();</span>
-<span class="fc bfc" id="L100" title="All 2 branches covered.">          if (!hotelExists) {</span>
-<span class="fc" id="L101">            return new RoomMutationResult.NotFound();</span>
+<span class="fc" id="L110">          DSLContext tx = DSL.using(configuration);</span>
+<span class="fc" id="L111">          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());</span>
+<span class="fc" id="L112">          var hotelExists =</span>
+<span class="fc" id="L113">              selectHotelById(tx, hotelId)</span>
+<span class="fc" id="L114">                  .forKeyShare()</span>
+<span class="fc" id="L115">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L116">                  .fetchOptional()</span>
+<span class="fc" id="L117">                  .isPresent();</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">          if (!hotelExists) {</span>
+<span class="fc" id="L119">            return new RoomMutationResult.NotFound();</span>
           }
-<span class="fc" id="L103">          var inserted =</span>
-<span class="fc" id="L104">              tx.insertInto(ROOMS)</span>
-<span class="fc" id="L105">                  .set(record)</span>
-<span class="fc" id="L106">                  .onConflict(ROOMS.HOTEL_ID, ROOMS.ROOM_NUMBER)</span>
-<span class="fc" id="L107">                  .doNothing()</span>
-<span class="fc" id="L108">                  .returning()</span>
-<span class="fc" id="L109">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L110">                  .fetchOptional();</span>
-<span class="fc bfc" id="L111" title="All 2 branches covered.">          if (inserted.isEmpty()) {</span>
-<span class="fc" id="L112">            return new RoomMutationResult.RoomNumberConflict();</span>
+<span class="fc" id="L121">          var inserted =</span>
+<span class="fc" id="L122">              tx.insertInto(ROOMS)</span>
+<span class="fc" id="L123">                  .set(record)</span>
+<span class="fc" id="L124">                  .onConflict(ROOMS.HOTEL_ID, ROOMS.ROOM_NUMBER)</span>
+<span class="fc" id="L125">                  .doNothing()</span>
+<span class="fc" id="L126">                  .returning()</span>
+<span class="fc" id="L127">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L128">                  .fetchOptional();</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">          if (inserted.isEmpty()) {</span>
+<span class="fc" id="L130">            return new RoomMutationResult.RoomNumberConflict();</span>
           }
-<span class="fc" id="L114">          persistAmenities(tx, request.roomId(), hotelId, request.amenities());</span>
-<span class="fc" id="L115">          return new RoomMutationResult.Success(</span>
-<span class="fc" id="L116">              toRoom(inserted.orElseThrow(), request.amenities()));</span>
+<span class="fc" id="L132">          persistAmenities(tx, request.roomId(), hotelId, request.amenities());</span>
+<span class="fc" id="L133">          return new RoomMutationResult.Success(</span>
+<span class="fc" id="L134">              toRoom(inserted.orElseThrow(), request.amenities()));</span>
         });
   }
 
   private void deleteRoomAmenities(DSLContext ctx, UUID roomId, UUID hotelId) {
-<span class="fc" id="L121">    ctx.deleteFrom(ROOM_AMENITIES)</span>
-<span class="fc" id="L122">        .where(ROOM_AMENITIES.ROOM_ID.eq(roomId).and(ROOM_AMENITIES.HOTEL_ID.eq(hotelId)))</span>
-<span class="fc" id="L123">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L124">        .execute();</span>
-<span class="fc" id="L125">  }</span>
+<span class="fc" id="L139">    ctx.deleteFrom(ROOM_AMENITIES)</span>
+<span class="fc" id="L140">        .where(ROOM_AMENITIES.ROOM_ID.eq(roomId).and(ROOM_AMENITIES.HOTEL_ID.eq(hotelId)))</span>
+<span class="fc" id="L141">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L142">        .execute();</span>
+<span class="fc" id="L143">  }</span>
 
   private RoomsRecord updateRoom(UpdateRoomCommand request, RoomsRecord old) {
-<span class="pc bpc" id="L128" title="1 of 2 branches missed.">    if (request.roomNumber() != null) {</span>
-<span class="fc" id="L129">      old.setRoomNumber(request.roomNumber());</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">    if (request.roomNumber() != null) {</span>
+<span class="fc" id="L147">      old.setRoomNumber(request.roomNumber());</span>
     }
-<span class="fc bfc" id="L131" title="All 2 branches covered.">    if (request.roomType() != null) {</span>
-<span class="fc" id="L132">      old.setRoomType(mkRoomType(request.roomType()));</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">    if (request.roomType() != null) {</span>
+<span class="fc" id="L150">      old.setRoomType(mkRoomType(request.roomType()));</span>
     }
-<span class="fc bfc" id="L134" title="All 2 branches covered.">    if (request.pricePerNight() != null) {</span>
-<span class="fc" id="L135">      old.setPricePerNight(request.pricePerNight().getNumber().numberValueExact(BigDecimal.class));</span>
-<span class="fc" id="L136">      old.setCurrency(request.pricePerNight().getCurrency().getCurrencyCode());</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">    if (request.pricePerNight() != null) {</span>
+<span class="fc" id="L153">      old.setPricePerNight(request.pricePerNight().getNumber().numberValueExact(BigDecimal.class));</span>
+<span class="fc" id="L154">      old.setCurrency(request.pricePerNight().getCurrency().getCurrencyCode());</span>
     }
-<span class="fc bfc" id="L138" title="All 2 branches covered.">    if (request.roomStatus() != null) {</span>
-<span class="fc" id="L139">      old.setRoomStatus(mkRoomStatus(request.roomStatus()));</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">    if (request.roomStatus() != null) {</span>
+<span class="fc" id="L157">      old.setRoomStatus(mkRoomStatus(request.roomStatus()));</span>
     }
-<span class="fc" id="L141">    return old;</span>
+<span class="fc" id="L159">    return old;</span>
   }
 
   @Override
-  @Retry
-  @ExponentialBackoff
-  @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public RoomMutationResult update(UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-<span class="fc" id="L149">    return dsl.transactionResult(</span>
-        configuration -&gt; {
-<span class="fc" id="L151">          DSLContext tx = DSL.using(configuration);</span>
-<span class="fc" id="L152">          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());</span>
-<span class="fc" id="L153">          return updateInTransaction(tx, hotelId, roomId, request);</span>
-        });
+    try {
+<span class="fc" id="L165">      return transactions.execute(</span>
+<span class="fc" id="L166">          tx -&gt; updateInTransaction(tx, hotelId, roomId, request),</span>
+          RoomMutationResult.TemporarilyUnavailable::new);
+<span class="nc" id="L168">    } catch (org.jooq.exception.DataAccessException failure) {</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">      if (&quot;23505&quot;.equals(failure.sqlState())) {</span>
+<span class="nc" id="L170">        return new RoomMutationResult.RoomNumberConflict();</span>
+      }
+<span class="nc" id="L172">      throw failure;</span>
+    }
   }
 
   private RoomMutationResult updateInTransaction(
       DSLContext tx, UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-<span class="fc" id="L159">    selectHotelById(tx, hotelId)</span>
-<span class="fc" id="L160">        .forUpdate()</span>
-<span class="fc" id="L161">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L162">        .fetchOptional();</span>
-<span class="fc" id="L163">    var existing =</span>
-<span class="fc" id="L164">        mkFindById(tx, hotelId, roomId)</span>
-<span class="fc" id="L165">            .forUpdate()</span>
-<span class="fc" id="L166">            .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L167">            .fetchOptional();</span>
-<span class="fc bfc" id="L168" title="All 2 branches covered.">    if (existing.isEmpty()) {</span>
-<span class="fc" id="L169">      return new RoomMutationResult.NotFound();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">    if (hotels.lockForBooking(tx, hotelId, false).isEmpty()) {</span>
+<span class="fc" id="L179">      return new RoomMutationResult.NotFound();</span>
+    }
+<span class="fc" id="L181">    var existing = lockRowForBooking(tx, hotelId, roomId, false);</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">    if (existing.isEmpty()) {</span>
+<span class="fc" id="L183">      return new RoomMutationResult.NotFound();</span>
     }
 
-<span class="fc" id="L172">    var recordToUpdate = updateRoom(request, existing.orElseThrow());</span>
-<span class="fc bfc" id="L173" title="All 2 branches covered.">    if (roomNumberInUse(tx, hotelId, roomId, recordToUpdate.getRoomNumber())) {</span>
-<span class="fc" id="L174">      return new RoomMutationResult.RoomNumberConflict();</span>
+<span class="fc" id="L186">    var locked = existing.orElseThrow();</span>
+<span class="fc" id="L187">    Instant now = clock.instant();</span>
+<span class="fc" id="L188">    if (tx.selectOne()</span>
+<span class="fc" id="L189">        .where(BookingAvailability.currentOrFuture(DSL.val(roomId), now))</span>
+<span class="fc" id="L190">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L191">        .fetchOptional()</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        .isPresent()) {</span>
+<span class="fc" id="L193">      return new RoomMutationResult.BookingConflict();</span>
+    }
+<span class="fc" id="L195">    var recordToUpdate = updateRoom(request, locked);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">    if (roomNumberInUse(tx, hotelId, roomId, recordToUpdate.getRoomNumber())) {</span>
+<span class="fc" id="L197">      return new RoomMutationResult.RoomNumberConflict();</span>
     }
 
-<span class="fc" id="L177">    var updated =</span>
-<span class="fc" id="L178">        tx.update(ROOMS)</span>
-<span class="fc" id="L179">            .set(recordToUpdate)</span>
-<span class="fc" id="L180">            .where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)))</span>
-<span class="fc" id="L181">            .returning()</span>
-<span class="fc" id="L182">            .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L183">            .fetchAny();</span>
-<span class="pc bpc" id="L184" title="1 of 2 branches missed.">    assert updated != null;</span>
-<span class="fc" id="L185">    var room = updateAmenities(tx, hotelId, roomId, request.amenities(), updated);</span>
-<span class="fc" id="L186">    return new RoomMutationResult.Success(room);</span>
+<span class="fc" id="L200">    var updated =</span>
+<span class="fc" id="L201">        tx.update(ROOMS)</span>
+<span class="fc" id="L202">            .set(ROOMS.ROOM_NUMBER, recordToUpdate.getRoomNumber())</span>
+<span class="fc" id="L203">            .set(ROOMS.ROOM_TYPE, recordToUpdate.getRoomType())</span>
+<span class="fc" id="L204">            .set(ROOMS.PRICE_PER_NIGHT, recordToUpdate.getPricePerNight())</span>
+<span class="fc" id="L205">            .set(ROOMS.CURRENCY, recordToUpdate.getCurrency())</span>
+<span class="fc" id="L206">            .set(ROOMS.ROOM_STATUS, recordToUpdate.getRoomStatus())</span>
+<span class="fc" id="L207">            .where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)))</span>
+<span class="fc" id="L208">            .returning()</span>
+<span class="fc" id="L209">            .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L210">            .fetchAny();</span>
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">    assert updated != null;</span>
+<span class="fc" id="L212">    var room = updateAmenities(tx, hotelId, roomId, request.amenities(), updated);</span>
+<span class="fc" id="L213">    return new RoomMutationResult.Success(room);</span>
   }
 
   private boolean roomNumberInUse(DSLContext tx, UUID hotelId, UUID roomId, String roomNumber) {
-<span class="fc" id="L190">    return tx.selectOne()</span>
-<span class="fc" id="L191">        .from(ROOMS)</span>
-<span class="fc" id="L192">        .where(</span>
+<span class="fc" id="L217">    return tx.selectOne()</span>
+<span class="fc" id="L218">        .from(ROOMS)</span>
+<span class="fc" id="L219">        .where(</span>
             ROOMS
                 .HOTEL_ID
-<span class="fc" id="L195">                .eq(hotelId)</span>
-<span class="fc" id="L196">                .and(ROOMS.ROOM_NUMBER.eq(roomNumber))</span>
-<span class="fc" id="L197">                .and(ROOMS.ID.ne(roomId)))</span>
-<span class="fc" id="L198">        .limit(1)</span>
-<span class="fc" id="L199">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L200">        .fetchOptional()</span>
-<span class="fc" id="L201">        .isPresent();</span>
+<span class="fc" id="L222">                .eq(hotelId)</span>
+<span class="fc" id="L223">                .and(ROOMS.ROOM_NUMBER.eq(roomNumber))</span>
+<span class="fc" id="L224">                .and(ROOMS.ID.ne(roomId)))</span>
+<span class="fc" id="L225">        .limit(1)</span>
+<span class="fc" id="L226">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L227">        .fetchOptional()</span>
+<span class="fc" id="L228">        .isPresent();</span>
   }
 
   private RoomRecord updateAmenities(
@@ -207,14 +234,14 @@ public class RoomRepositoryImpl implements RoomRepository {
       UUID roomId,
       Set&lt;String&gt; requestedAmenities,
       RoomsRecord updated) {
-<span class="fc" id="L210">    Set&lt;String&gt; amenities = requestedAmenities;</span>
-<span class="pc bpc" id="L211" title="1 of 2 branches missed.">    if (amenities != null) {</span>
-<span class="fc" id="L212">      deleteRoomAmenities(tx, roomId, hotelId);</span>
-<span class="fc" id="L213">      persistAmenities(tx, roomId, hotelId, amenities);</span>
+<span class="fc" id="L237">    Set&lt;String&gt; amenities = requestedAmenities;</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">    if (amenities != null) {</span>
+<span class="fc" id="L239">      deleteRoomAmenities(tx, roomId, hotelId);</span>
+<span class="fc" id="L240">      persistAmenities(tx, roomId, hotelId, amenities);</span>
     } else {
-<span class="nc" id="L215">      amenities = fetchAmenities(tx, roomId);</span>
+<span class="fc" id="L242">      amenities = fetchAmenities(tx, roomId);</span>
     }
-<span class="fc" id="L217">    return toRoom(updated, amenities);</span>
+<span class="fc" id="L244">    return toRoom(updated, amenities);</span>
   }
 
   @Override
@@ -222,26 +249,44 @@ public class RoomRepositoryImpl implements RoomRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public RoomPage findPage(UUID hotelId, RoomSearchCriteria criteria, int offset, int limit) {
-<span class="fc" id="L225">    return dsl.transactionResult(</span>
+<span class="fc" id="L252">    Instant now = clock.instant();</span>
+<span class="fc" id="L253">    return dsl.transactionResult(</span>
         configuration -&gt; {
-<span class="fc" id="L227">          DSLContext tx = DSL.using(configuration);</span>
-<span class="fc" id="L228">          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());</span>
+<span class="fc" id="L255">          DSLContext tx = DSL.using(configuration);</span>
+<span class="fc" id="L256">          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());</span>
 
-<span class="fc" id="L230">          long count =</span>
-<span class="fc" id="L231">              tx.selectCount()</span>
-<span class="fc" id="L232">                  .from(selectMatchingRooms(tx, hotelId, criteria).asTable())</span>
-<span class="fc" id="L233">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L234">                  .fetchOptional(0, Long.class)</span>
-<span class="fc" id="L235">                  .orElse(0L);</span>
-<span class="fc" id="L236">          List&lt;RoomRecord&gt; rooms =</span>
-<span class="fc" id="L237">              selectMatchingRooms(tx, hotelId, criteria)</span>
-<span class="fc" id="L238">                  .orderBy(sortField(criteria))</span>
-<span class="fc" id="L239">                  .offset(offset)</span>
-<span class="fc" id="L240">                  .limit(limit)</span>
-<span class="fc" id="L241">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L242">                  .fetch(record -&gt; toRoom(record, fetchAmenities(tx, record.getId())));</span>
+<span class="fc" id="L258">          long count =</span>
+<span class="fc" id="L259">              tx.selectCount()</span>
+<span class="fc" id="L260">                  .from(selectMatchingRooms(tx, hotelId, criteria, now).asTable())</span>
+<span class="fc" id="L261">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L262">                  .fetchOptional(0, Long.class)</span>
+<span class="fc" id="L263">                  .orElse(0L);</span>
+<span class="fc" id="L264">          List&lt;RoomRecord&gt; rooms =</span>
+<span class="fc" id="L265">              selectMatchingRooms(tx, hotelId, criteria, now)</span>
+<span class="fc" id="L266">                  .orderBy(sortField(criteria))</span>
+<span class="fc" id="L267">                  .offset(offset)</span>
+<span class="fc" id="L268">                  .limit(limit)</span>
+<span class="fc" id="L269">                  .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L270">                  .fetch(record -&gt; toRoom(record, fetchAmenities(tx, record.getId())));</span>
 
-<span class="fc" id="L244">          return new RoomPage(rooms, count);</span>
+<span class="fc" id="L272">          java.util.Map&lt;RoomType, Long&gt; availableCounts = null;</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">          if (criteria.checkIn() != null) {</span>
+<span class="fc" id="L274">            availableCounts = new EnumMap&lt;&gt;(RoomType.class);</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">            for (RoomType type : RoomType.values()) {</span>
+<span class="fc" id="L276">              availableCounts.put(type, 0L);</span>
+            }
+<span class="fc" id="L278">            var grouped =</span>
+<span class="fc" id="L279">                tx.select(ROOMS.ROOM_TYPE, DSL.count())</span>
+<span class="fc" id="L280">                    .from(ROOMS)</span>
+<span class="fc" id="L281">                    .where(matching(hotelId, criteria, now))</span>
+<span class="fc" id="L282">                    .groupBy(ROOMS.ROOM_TYPE)</span>
+<span class="fc" id="L283">                    .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L284">                    .fetch();</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">            for (var row : grouped) {</span>
+<span class="fc" id="L286">              availableCounts.put(RoomType.valueOf(row.value1().name()), row.value2().longValue());</span>
+<span class="fc" id="L287">            }</span>
+          }
+<span class="fc" id="L289">          return new RoomPage(rooms, count, availableCounts);</span>
         },
         Isolation.REPEATABLE_READ);
   }
@@ -251,130 +296,183 @@ public class RoomRepositoryImpl implements RoomRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public Optional&lt;RoomRecord&gt; findById(UUID hotelId, UUID roomId) {
-<span class="fc" id="L254">    return findById(dsl, hotelId, roomId);</span>
+<span class="fc" id="L299">    return findById(dsl, hotelId, roomId);</span>
   }
 
   private SelectConditionStep&lt;RoomsRecord&gt; mkFindById(
       DSLContext context, UUID hotelId, UUID roomId) {
-<span class="fc" id="L259">    return context.selectFrom(ROOMS).where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)));</span>
+<span class="fc" id="L304">    return context.selectFrom(ROOMS).where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)));</span>
   }
 
+  public Optional&lt;UUID&gt; findHotelId(DSLContext tx, UUID roomId) {
+<span class="fc" id="L308">    return tx.select(ROOMS.HOTEL_ID)</span>
+<span class="fc" id="L309">        .from(ROOMS)</span>
+<span class="fc" id="L310">        .where(ROOMS.ID.eq(roomId))</span>
+<span class="fc" id="L311">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L312">        .fetchOptional(ROOMS.HOTEL_ID);</span>
+  }
+
+  /** Lock a room and advance its revision before exposing a booking snapshot. */
+  public Optional&lt;BookingRoomSnapshot&gt; lockForBooking(
+      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
+<span class="fc" id="L318">    return lockRowForBooking(tx, hotelId, roomId, skipLocked)</span>
+<span class="fc" id="L319">        .map(</span>
+            room -&gt;
+<span class="fc" id="L321">                new BookingRoomSnapshot(</span>
+<span class="fc" id="L322">                    room.getId(),</span>
+<span class="pc bpc" id="L323" title="1 of 2 branches missed.">                    room.getRoomStatus()</span>
+                        == edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.ACTIVE,
+<span class="fc" id="L325">                    room.getPricePerNight(),</span>
+<span class="fc" id="L326">                    room.getCurrency()));</span>
+  }
+
+  private Optional&lt;RoomsRecord&gt; lockRowForBooking(
+      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
+<span class="fc" id="L331">    var query = mkFindById(tx, hotelId, roomId).forUpdate();</span>
+    var room =
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        skipLocked</span>
+<span class="fc" id="L334">            ? query.skipLocked().queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional()</span>
+<span class="fc" id="L335">            : query.queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional();</span>
+<span class="fc" id="L336">    room.ifPresent(</span>
+        locked -&gt; {
+<span class="fc" id="L338">          tx.update(ROOMS)</span>
+<span class="fc" id="L339">              .set(ROOMS.BOOKING_REVISION, ROOMS.BOOKING_REVISION.plus(1L))</span>
+<span class="fc" id="L340">              .where(ROOMS.ID.eq(roomId))</span>
+<span class="fc" id="L341">              .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L342">              .execute();</span>
+<span class="fc" id="L343">          locked.setBookingRevision(locked.getBookingRevision() + 1L);</span>
+<span class="fc" id="L344">        });</span>
+<span class="fc" id="L345">    return room;</span>
+  }
+
+<span class="fc" id="L348">  public record BookingRoomSnapshot(</span>
+      UUID roomId, boolean active, BigDecimal pricePerNight, String currency) {}
+
   private static SelectConditionStep&lt;RoomsRecord&gt; selectMatchingRooms(
-      DSLContext context, UUID hotelId, RoomSearchCriteria criteria) {
-<span class="fc" id="L264">    return context.selectFrom(ROOMS).where(matching(hotelId, criteria));</span>
+      DSLContext context, UUID hotelId, RoomSearchCriteria criteria, Instant now) {
+<span class="fc" id="L353">    return context.selectFrom(ROOMS).where(matching(hotelId, criteria, now));</span>
   }
 
   private Optional&lt;RoomRecord&gt; findById(DSLContext ctx, UUID hotelId, UUID roomId) {
-<span class="fc" id="L268">    return mkFindById(ctx, hotelId, roomId)</span>
-<span class="fc" id="L269">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L270">        .fetchOptional(record -&gt; toRoom(record, fetchAmenities(ctx, roomId)));</span>
+<span class="fc" id="L357">    return mkFindById(ctx, hotelId, roomId)</span>
+<span class="fc" id="L358">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L359">        .fetchOptional(record -&gt; toRoom(record, fetchAmenities(ctx, roomId)));</span>
   }
 
   private Optional&lt;RoomRecord&gt; findByIdForUpdate(DSLContext ctx, UUID hotelId, UUID roomId) {
-<span class="nc" id="L274">    return mkFindById(ctx, hotelId, roomId)</span>
-<span class="nc" id="L275">        .forUpdate()</span>
-<span class="nc" id="L276">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="nc" id="L277">        .fetchOptional(record -&gt; toRoom(record, fetchAmenities(ctx, roomId)));</span>
+<span class="nc" id="L363">    return mkFindById(ctx, hotelId, roomId)</span>
+<span class="nc" id="L364">        .forUpdate()</span>
+<span class="nc" id="L365">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="nc" id="L366">        .fetchOptional(record -&gt; toRoom(record, fetchAmenities(ctx, roomId)));</span>
   }
 
   private Set&lt;String&gt; fetchAmenities(DSLContext context, UUID roomId) {
-<span class="fc" id="L281">    return context</span>
-<span class="fc" id="L282">        .select(AMENITIES.NAME)</span>
-<span class="fc" id="L283">        .from(ROOM_AMENITIES)</span>
-<span class="fc" id="L284">        .join(AMENITIES)</span>
-<span class="fc" id="L285">        .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))</span>
-<span class="fc" id="L286">        .where(ROOM_AMENITIES.ROOM_ID.eq(roomId))</span>
-<span class="fc" id="L287">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L288">        .fetchSet(AMENITIES.NAME);</span>
+<span class="fc" id="L370">    return context</span>
+<span class="fc" id="L371">        .select(AMENITIES.NAME)</span>
+<span class="fc" id="L372">        .from(ROOM_AMENITIES)</span>
+<span class="fc" id="L373">        .join(AMENITIES)</span>
+<span class="fc" id="L374">        .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))</span>
+<span class="fc" id="L375">        .where(ROOM_AMENITIES.ROOM_ID.eq(roomId))</span>
+<span class="fc" id="L376">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L377">        .fetchSet(AMENITIES.NAME);</span>
   }
 
   private void persistAmenities(DSLContext context, UUID roomId, UUID hotelId, Set&lt;String&gt; names) {
-<span class="fc bfc" id="L292" title="All 2 branches covered.">    if (names.isEmpty()) {</span>
-<span class="fc" id="L293">      return;</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">    if (names.isEmpty()) {</span>
+<span class="fc" id="L382">      return;</span>
     }
-<span class="fc" id="L295">    var amenityRows = names.stream().map(DSL::row).toList();</span>
-<span class="fc" id="L296">    var amenities =</span>
+<span class="fc" id="L384">    var amenityRows = names.stream().map(DSL::row).toList();</span>
+<span class="fc" id="L385">    var amenities =</span>
         context
-<span class="fc" id="L298">            .insertInto(AMENITIES, AMENITIES.NAME)</span>
-<span class="fc" id="L299">            .valuesOfRows(amenityRows)</span>
-<span class="fc" id="L300">            .onConflict(AMENITIES.NAME)</span>
-<span class="fc" id="L301">            .doUpdate()</span>
-<span class="fc" id="L302">            .set(AMENITIES.NAME, DSL.excluded(AMENITIES.NAME))</span>
-<span class="fc" id="L303">            .returning(AMENITIES.ID)</span>
-<span class="fc" id="L304">            .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L305">            .fetch(AMENITIES.ID);</span>
-<span class="fc" id="L306">    var joins = amenities.stream().map(id -&gt; new RoomAmenitiesRecord(roomId, hotelId, id)).toList();</span>
-<span class="fc" id="L307">    context</span>
-<span class="fc" id="L308">        .insertInto(ROOM_AMENITIES)</span>
-<span class="fc" id="L309">        .set(joins)</span>
-<span class="fc" id="L310">        .onConflict(ROOM_AMENITIES.ROOM_ID, ROOM_AMENITIES.AMENITY_ID)</span>
-<span class="fc" id="L311">        .doNothing()</span>
-<span class="fc" id="L312">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
-<span class="fc" id="L313">        .execute();</span>
-<span class="fc" id="L314">  }</span>
+<span class="fc" id="L387">            .insertInto(AMENITIES, AMENITIES.NAME)</span>
+<span class="fc" id="L388">            .valuesOfRows(amenityRows)</span>
+<span class="fc" id="L389">            .onConflict(AMENITIES.NAME)</span>
+<span class="fc" id="L390">            .doUpdate()</span>
+<span class="fc" id="L391">            .set(AMENITIES.NAME, DSL.excluded(AMENITIES.NAME))</span>
+<span class="fc" id="L392">            .returning(AMENITIES.ID)</span>
+<span class="fc" id="L393">            .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L394">            .fetch(AMENITIES.ID);</span>
+<span class="fc" id="L395">    var joins = amenities.stream().map(id -&gt; new RoomAmenitiesRecord(roomId, hotelId, id)).toList();</span>
+<span class="fc" id="L396">    context</span>
+<span class="fc" id="L397">        .insertInto(ROOM_AMENITIES)</span>
+<span class="fc" id="L398">        .set(joins)</span>
+<span class="fc" id="L399">        .onConflict(ROOM_AMENITIES.ROOM_ID, ROOM_AMENITIES.AMENITY_ID)</span>
+<span class="fc" id="L400">        .doNothing()</span>
+<span class="fc" id="L401">        .queryTimeout(dbConfig.queryTimeoutSeconds())</span>
+<span class="fc" id="L402">        .execute();</span>
+<span class="fc" id="L403">  }</span>
 
   private static RoomRecord toRoom(RoomsRecord record, Set&lt;String&gt; amenities) {
-<span class="fc" id="L317">    return new RoomRecord(</span>
-<span class="fc" id="L318">        record.getId(),</span>
-<span class="fc" id="L319">        record.getHotelId(),</span>
-<span class="fc" id="L320">        record.getRoomNumber(),</span>
-<span class="fc" id="L321">        RoomType.valueOf(record.getRoomType().getLiteral()),</span>
-<span class="fc" id="L322">        org.javamoney.moneta.Money.of(record.getPricePerNight(), record.getCurrency()),</span>
-<span class="fc" id="L323">        RoomStatus.valueOf(record.getRoomStatus().getLiteral()),</span>
+<span class="fc" id="L406">    return new RoomRecord(</span>
+<span class="fc" id="L407">        record.getId(),</span>
+<span class="fc" id="L408">        record.getHotelId(),</span>
+<span class="fc" id="L409">        record.getRoomNumber(),</span>
+<span class="fc" id="L410">        RoomType.valueOf(record.getRoomType().getLiteral()),</span>
+<span class="fc" id="L411">        org.javamoney.moneta.Money.of(record.getPricePerNight(), record.getCurrency()),</span>
+<span class="fc" id="L412">        RoomStatus.valueOf(record.getRoomStatus().getLiteral()),</span>
         amenities);
   }
 
-  private static Condition matching(UUID hotelId, RoomSearchCriteria criteria) {
-<span class="fc" id="L328">    Condition condition = DSL.trueCondition();</span>
-<span class="pc bpc" id="L329" title="1 of 2 branches missed.">    if (hotelId != null) {</span>
-<span class="fc" id="L330">      condition = condition.and(ROOMS.HOTEL_ID.eq(hotelId));</span>
+  private static Condition matching(UUID hotelId, RoomSearchCriteria criteria, Instant now) {
+<span class="fc" id="L417">    Condition condition = DSL.trueCondition();</span>
+<span class="fc bfc" id="L418" title="All 2 branches covered.">    if (criteria.checkIn() != null) {</span>
+<span class="fc" id="L419">      condition =</span>
+          condition
+<span class="fc" id="L421">              .and(ROOMS.ROOM_STATUS.eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.ACTIVE))</span>
+<span class="fc" id="L422">              .and(</span>
+<span class="fc" id="L423">                  BookingAvailability.blocking(</span>
+<span class="fc" id="L424">                          ROOMS.ID, criteria.checkIn(), criteria.checkOut(), now)</span>
+<span class="fc" id="L425">                      .not());</span>
     }
-<span class="fc bfc" id="L332" title="All 2 branches covered.">    if (criteria.roomType() != null) {</span>
-<span class="fc" id="L333">      condition =</span>
-<span class="fc" id="L334">          condition.and(</span>
-<span class="fc" id="L335">              ROOMS.ROOM_TYPE.eq(</span>
-<span class="fc" id="L336">                  edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType.valueOf(</span>
-<span class="fc" id="L337">                      criteria.roomType().name())));</span>
+<span class="pc bpc" id="L427" title="1 of 2 branches missed.">    if (hotelId != null) {</span>
+<span class="fc" id="L428">      condition = condition.and(ROOMS.HOTEL_ID.eq(hotelId));</span>
     }
-<span class="fc bfc" id="L339" title="All 2 branches covered.">    if (criteria.roomStatus() != null) {</span>
-<span class="fc" id="L340">      condition =</span>
-<span class="fc" id="L341">          condition.and(</span>
-<span class="fc" id="L342">              ROOMS.ROOM_STATUS.eq(</span>
-<span class="fc" id="L343">                  edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.valueOf(</span>
-<span class="fc" id="L344">                      criteria.roomStatus().name())));</span>
+<span class="fc bfc" id="L430" title="All 2 branches covered.">    if (criteria.roomType() != null) {</span>
+<span class="fc" id="L431">      condition =</span>
+<span class="fc" id="L432">          condition.and(</span>
+<span class="fc" id="L433">              ROOMS.ROOM_TYPE.eq(</span>
+<span class="fc" id="L434">                  edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType.valueOf(</span>
+<span class="fc" id="L435">                      criteria.roomType().name())));</span>
     }
-<span class="fc bfc" id="L346" title="All 2 branches covered.">    if (criteria.minPrice() != null) {</span>
-<span class="fc" id="L347">      condition = condition.and(ROOMS.PRICE_PER_NIGHT.ge(criteria.minPrice()));</span>
+<span class="fc bfc" id="L437" title="All 2 branches covered.">    if (criteria.roomStatus() != null) {</span>
+<span class="fc" id="L438">      condition =</span>
+<span class="fc" id="L439">          condition.and(</span>
+<span class="fc" id="L440">              ROOMS.ROOM_STATUS.eq(</span>
+<span class="fc" id="L441">                  edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.valueOf(</span>
+<span class="fc" id="L442">                      criteria.roomStatus().name())));</span>
     }
-<span class="fc bfc" id="L349" title="All 2 branches covered.">    if (criteria.maxPrice() != null) {</span>
-<span class="fc" id="L350">      condition = condition.and(ROOMS.PRICE_PER_NIGHT.le(criteria.maxPrice()));</span>
+<span class="fc bfc" id="L444" title="All 2 branches covered.">    if (criteria.minPrice() != null) {</span>
+<span class="fc" id="L445">      condition = condition.and(ROOMS.PRICE_PER_NIGHT.ge(criteria.minPrice()));</span>
     }
-<span class="fc bfc" id="L352" title="All 2 branches covered.">    if (!criteria.amenities().isEmpty()) {</span>
-<span class="fc" id="L353">      condition =</span>
-<span class="fc" id="L354">          condition.and(</span>
-<span class="fc" id="L355">              DSL.selectCount()</span>
-<span class="fc" id="L356">                  .from(ROOM_AMENITIES)</span>
-<span class="fc" id="L357">                  .join(AMENITIES)</span>
-<span class="fc" id="L358">                  .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))</span>
-<span class="fc" id="L359">                  .where(ROOM_AMENITIES.ROOM_ID.eq(ROOMS.ID))</span>
-<span class="fc" id="L360">                  .and(AMENITIES.NAME.in(criteria.amenities()))</span>
-<span class="fc" id="L361">                  .asField()</span>
-<span class="fc" id="L362">                  .eq(criteria.amenities().size()));</span>
+<span class="fc bfc" id="L447" title="All 2 branches covered.">    if (criteria.maxPrice() != null) {</span>
+<span class="fc" id="L448">      condition = condition.and(ROOMS.PRICE_PER_NIGHT.le(criteria.maxPrice()));</span>
     }
-<span class="fc" id="L364">    return condition;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">    if (!criteria.amenities().isEmpty()) {</span>
+<span class="fc" id="L451">      condition =</span>
+<span class="fc" id="L452">          condition.and(</span>
+<span class="fc" id="L453">              DSL.selectCount()</span>
+<span class="fc" id="L454">                  .from(ROOM_AMENITIES)</span>
+<span class="fc" id="L455">                  .join(AMENITIES)</span>
+<span class="fc" id="L456">                  .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))</span>
+<span class="fc" id="L457">                  .where(ROOM_AMENITIES.ROOM_ID.eq(ROOMS.ID))</span>
+<span class="fc" id="L458">                  .and(AMENITIES.NAME.in(criteria.amenities()))</span>
+<span class="fc" id="L459">                  .asField()</span>
+<span class="fc" id="L460">                  .eq(criteria.amenities().size()));</span>
+    }
+<span class="fc" id="L462">    return condition;</span>
   }
 
   private static SortField&lt;?&gt; sortField(RoomSearchCriteria criteria) {
     Field&lt;?&gt; field =
-<span class="fc bfc" id="L369" title="All 3 branches covered.">        switch (criteria.sortBy()) {</span>
-<span class="fc" id="L370">          case ROOM_NUMBER -&gt; ROOMS.ROOM_NUMBER;</span>
-<span class="fc" id="L371">          case PRICE_PER_NIGHT -&gt; ROOMS.PRICE_PER_NIGHT;</span>
-<span class="fc" id="L372">          case null -&gt; ROOMS.PRICE_PER_NIGHT;</span>
-<span class="fc" id="L373">        };</span>
-<span class="fc bfc" id="L374" title="All 3 branches covered.">    return switch (criteria.order()) {</span>
-<span class="fc" id="L375">      case ASC -&gt; field.asc();</span>
-<span class="fc" id="L376">      case DESC -&gt; field.desc();</span>
-<span class="fc" id="L377">      case null -&gt; field.asc();</span>
+<span class="fc bfc" id="L467" title="All 3 branches covered.">        switch (criteria.sortBy()) {</span>
+<span class="fc" id="L468">          case ROOM_NUMBER -&gt; ROOMS.ROOM_NUMBER;</span>
+<span class="fc" id="L469">          case PRICE_PER_NIGHT -&gt; ROOMS.PRICE_PER_NIGHT;</span>
+<span class="fc" id="L470">          case null -&gt; ROOMS.PRICE_PER_NIGHT;</span>
+        };
+<span class="fc bfc" id="L472" title="All 3 branches covered.">    return switch (criteria.order()) {</span>
+<span class="fc" id="L473">      case ASC -&gt; field.asc();</span>
+<span class="fc" id="L474">      case DESC -&gt; field.desc();</span>
+<span class="fc" id="L475">      case null -&gt; field.asc();</span>
     };
   }
 }

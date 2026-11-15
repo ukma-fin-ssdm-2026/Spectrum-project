@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingSettingsFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.hotelsettings</a> &gt; <span class="el_source">BookingSettingsFactory.java</span></div><h1>BookingSettingsFactory.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.hotelsettings;
+
+import edu.ukma.ssdm.teamspectrum.api.common.parse.FieldIssue;
+import edu.ukma.ssdm.teamspectrum.api.common.parse.ParseResult;
+import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettings;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.time.DateTimeException;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+@ApplicationScoped
+<span class="fc" id="L16">public class BookingSettingsFactory {</span>
+  public ParseResult&lt;HotelBookingSettings&gt; create(BookingSettings request) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">    if (request == null)</span>
+<span class="fc" id="L19">      return new ParseResult.Invalid&lt;&gt;(List.of(new FieldIssue(&quot;request&quot;, &quot;must not be null&quot;)));</span>
+<span class="fc" id="L20">    var issues = new ArrayList&lt;FieldIssue&gt;();</span>
+<span class="fc" id="L21">    Duration expiration = null;</span>
+<span class="fc" id="L22">    LocalTime checkIn = null;</span>
+    try {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">      if (request.pendingBookingExpiration() != null)</span>
+<span class="fc" id="L25">        expiration = Duration.parse(request.pendingBookingExpiration());</span>
+<span class="fc" id="L26">    } catch (DateTimeException | ArithmeticException invalid) {</span>
+      /* Report a field issue below. */
+<span class="fc" id="L28">    }</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">    if (expiration == null</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        || expiration.isZero()</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        || expiration.isNegative()</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        || expiration.getNano() != 0)</span>
+<span class="fc" id="L33">      issues.add(</span>
+          new FieldIssue(
+              &quot;pendingBookingExpiration&quot;, &quot;must be a positive ISO-8601 duration in whole seconds&quot;));
+    try {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">      if (request.checkInTime() != null) checkIn = LocalTime.parse(request.checkInTime());</span>
+<span class="fc" id="L38">    } catch (DateTimeException invalid) {</span>
+      /* Report a field issue below. */
+<span class="fc" id="L40">    }</span>
+<span class="fc bfc" id="L41" title="All 4 branches covered.">    if (checkIn == null || checkIn.getNano() != 0)</span>
+<span class="fc" id="L42">      issues.add(new FieldIssue(&quot;checkInTime&quot;, &quot;must be a valid local time in whole seconds&quot;));</span>
+    try {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">      if (request.timeZone() == null)</span>
+<span class="fc" id="L45">        issues.add(new FieldIssue(&quot;timeZone&quot;, &quot;must be a valid zone ID&quot;));</span>
+<span class="fc" id="L46">      else ZoneId.of(request.timeZone());</span>
+<span class="fc" id="L47">    } catch (DateTimeException invalid) {</span>
+<span class="fc" id="L48">      issues.add(new FieldIssue(&quot;timeZone&quot;, &quot;must be a valid zone ID&quot;));</span>
+<span class="fc" id="L49">    }</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">    if (!issues.isEmpty()) return new ParseResult.Invalid&lt;&gt;(issues);</span>
+<span class="fc" id="L51">    return new ParseResult.Valid&lt;&gt;(</span>
+<span class="fc" id="L52">        new HotelBookingSettings(expiration.getSeconds(), checkIn, request.timeZone()));</span>
+  }
+
+  public BookingSettings toApi(HotelBookingSettings settings) {
+<span class="fc" id="L56">    return new BookingSettings(</span>
+<span class="fc" id="L57">        Duration.ofSeconds(settings.pendingBookingExpirationSeconds()).toString(),</span>
+<span class="fc" id="L58">        settings.checkInTime().toString(),</span>
+<span class="fc" id="L59">        settings.timeZone());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

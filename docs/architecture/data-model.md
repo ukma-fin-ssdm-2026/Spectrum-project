@@ -95,16 +95,22 @@ Go back to the [Main README](../../README.md).
     - `ClientId` (reference to `User`)
     - `DateRange` (value object: `CheckIn`, `CheckOut`, with validation
       `CheckOut > CheckIn`)
-    - `Status` (value object, enum: `PENDING` | `APPROVED` | `CANCELLED` | `COMPLETED`)
+    - `Status` (value object, enum: `PENDING` | `APPROVED` | `CANCELLED`; completion deferred)
     - `CreatedAt`
     - *Invariants:*
         - A `Booking` can only transition `PENDING → APPROVED`, `PENDING → CANCELLED`, or
           `APPROVED → CANCELLED`.
-        - No two `APPROVED` bookings for the same `RoomId` may have overlapping
+        - No two effective `PENDING` or `APPROVED` bookings for the same `RoomId` may have overlapping
           `DateRange`s.
-        - Only a `Worker` with a valid `PermissionGrant` may perform the corresponding
-          transition.
+        - Workers may approve/cancel; clients may cancel their own booking before check-in.
+          Scoped grants are deferred: all workers currently have access across hotels.
         - `Booking` can only reference `User` with `Role` = `CLIENT`
+
+The booking increment adds immutable price/check-in/deadline snapshots, per-hotel
+ADMIN-managed policy, application Clock timestamps and a stateless expiration scheduler.
+Expired pending requests are effectively cancelled before physical cleanup. Late-created
+requests are exempt from automatic expiration. See [Booking backend](booking-design.md)
+for transaction locking, deadline boundaries and implementation exceptions.
 
 ### 3.4 Rating Context
 
@@ -150,9 +156,9 @@ Key features are taken from the project description.
 
 | # | Key feature                                   | Model elements                       | Covered                                                                                                                                             |
 |---|-----------------------------------------------|--------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| 1 | Hotel and room search with filters            | `Hotel`, `Room`, `Booking.DateRange` | Partly: location, price, and room amenities are represented and searchable; dates are accepted but not applied because bookings are not implemented |
-| 2 | Room details with availability for dates      | `Room`, `Booking`                    | Partly: room details are available; date-based availability needs the unimplemented booking data                                                    |
-| 3 | Room booking and cancellation                 | `Booking`, `User`                    | Planned: no booking storage or API is implemented yet                                                                                               |
+| 1 | Hotel and room search with filters            | `Hotel`, `Room`, `Booking.DateRange` | Backend date availability and room filters implemented; caching and UI deferred                                                                     |
+| 2 | Room details with availability for dates      | `Room`, `Booking`                    | Dated room search and available counts by type implemented; calendar API deferred                                                                   |
+| 3 | Room booking and cancellation                 | `Booking`, `User`                    | Backend lifecycle and client cancellation implemented; see booking design                                                                            |
 | 4 | Room inventory management by hotel workers    | `Hotel`, `Room`, `PermissionGrant`   | Partly: hotel/room creation, viewing, and room updates exist; deletion and scoped permission grants are not implemented                             |
 | 5 | Booking and cancellation notifications        | `Booking`, `User.Email`              | Planned: booking and notification flows are not implemented                                                                                         |
 | 6 | Hotel ratings after a stay                    | `Review`, `Hotel`                    | Planned: depends on `Booking`, `Rating` for hotel will be aggregated from `Review`                                                                  |

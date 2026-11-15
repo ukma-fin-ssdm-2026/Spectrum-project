@@ -10,6 +10,10 @@ public interface HotelRepository {
 
   long count(HotelSearchCriteria criteria);
 
+  default HotelSearchPage findPage(HotelSearchCriteria criteria, int offset, int limit) {
+    return new HotelSearchPage(search(criteria, offset, limit), count(criteria));
+  }
+
   Optional<HotelRecord> findById(UUID id);
 
   Optional<HotelRecord> findByName(String name);

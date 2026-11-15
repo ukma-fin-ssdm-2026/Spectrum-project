@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.api.hotel;
 
 import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
@@ -72,6 +73,14 @@ public record GetHotelsParams(
 
   public GetHotelsParams {
     amenities = amenities == null ? List.of() : List.copyOf(amenities);
+  }
+
+  @AssertTrue(
+      message = "checkIn and checkOut must be supplied together, with checkOut after checkIn")
+  @Schema(hidden = true)
+  public boolean isDateRangeValid() {
+    return checkIn == null && checkOut == null
+        || checkIn != null && checkOut != null && checkOut.isAfter(checkIn);
   }
 
   public GetHotelsParams(

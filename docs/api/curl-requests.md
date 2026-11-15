@@ -142,3 +142,32 @@ curl -i -X POST "$BASE_URL/v1/auth/login" \
 ```
 
 The API definition is in [openapi.yaml](openapi.yaml). Query values are case-sensitive enum values; the room sort order is `ASC` or `DESC`.
+
+## Bookings and hotel policy
+
+Create a booking with a client cookie. Replace dates with a future stay and save the returned
+`bookingId` as `BOOKING_ID`:
+
+```sh
+curl -i -X POST "$BASE_URL/v1/api/bookings" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d '{"roomId":"74f8ed09-36e8-4024-8d99-a790de8ae570","checkIn":"2030-06-05","checkOut":"2030-06-07"}'
+
+# Approval requires a worker cookie and the JSON header, even with no body.
+curl -i -X POST "$BASE_URL/v1/api/bookings/$BOOKING_ID/approve" \
+  -H 'Content-Type: application/json' -b cookies.txt
+
+# The owning client may cancel before check-in; workers may cancel at any time.
+curl -i -X POST "$BASE_URL/v1/api/bookings/$BOOKING_ID/cancel" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d '{"reason":"Plans changed"}'
+
+# ADMIN configures policy independently for each hotel.
+curl -i -X PUT "$BASE_URL/v1/api/hotels/$HOTEL_ID/booking-settings" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d '{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","timeZone":"Europe/Kyiv"}'
+```
+
+Omitting the content type on approval/cancellation returns 415. Cancellation may omit its
+body when the JSON header is present. Policy changes apply to future bookings; existing
+bookings retain their snapshots.

@@ -1,6 +1,7 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.api.room;
 
+import edu.ukma.ssdm.teamspectrum.api.common.ServiceUnavailableResponse;
 import edu.ukma.ssdm.teamspectrum.api.common.error.ValidationError;
 import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
 import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
@@ -69,6 +70,10 @@ public class RoomController {
               .build();
       case RoomMutationResult.RoomNumberConflict ignored ->
           Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.BookingConflict ignored ->
+          Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.TemporarilyUnavailable ignored ->
+          ServiceUnavailableResponse.retryLater();
       case RoomMutationResult.NotFound ignored ->
           Response.status(Response.Status.NOT_FOUND).build();
     };
@@ -86,7 +91,9 @@ public class RoomController {
       description = "Validation failed",
       content = @Content(schema = @Schema(implementation = ValidationError.class)))
   @APIResponse(responseCode = "404", description = "Room or hotel not found")
-  @APIResponse(responseCode = "409", description = "Room with such number already exists")
+  @APIResponse(
+      responseCode = "409",
+      description = "Room number conflict or room has current or future bookings")
   @APIResponse(responseCode = "401", description = "Login required")
   @APIResponse(responseCode = "403", description = "Insufficient permissions")
   @RolesAllowed(Role.Values.WORKER)
@@ -99,6 +106,10 @@ public class RoomController {
           Response.ok(roomFactory.toApi(success.room())).build();
       case RoomMutationResult.RoomNumberConflict ignored ->
           Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.BookingConflict ignored ->
+          Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.TemporarilyUnavailable ignored ->
+          ServiceUnavailableResponse.retryLater();
       case RoomMutationResult.NotFound ignored ->
           Response.status(Response.Status.NOT_FOUND).build();
     };
@@ -123,7 +134,16 @@ public class RoomController {
     var criteria = searchCriteriaFactory.create(params, pagination);
     var result = roomService.findPage(hotelId, criteria);
     var items = result.items().stream().map(roomFactory::toApi).toList();
-    return Response.ok(new RoomPageResponse(items, result.totalItems(), pagination)).build();
+    var counts =
+        result.availableCountsByType() == null
+            ? null
+            : result.availableCountsByType().entrySet().stream()
+                .collect(
+                    java.util.stream.Collectors.toMap(
+                        entry -> RoomType.valueOf(entry.getKey().name()),
+                        java.util.Map.Entry::getValue));
+    return Response.ok(new RoomPageResponse(items, result.totalItems(), pagination, counts))
+        .build();
   }
 
   @GET

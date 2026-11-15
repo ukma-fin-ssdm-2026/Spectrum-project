@@ -59,7 +59,7 @@ jobs:
 
       - name: Run integration tests
         working-directory: spectrum-app
-        run: ./mvnw -B test -Dgroups=integration
+        run: ./mvnw -B test -Dgroups=integration -DexcludedGroups=acceptance
 
       - name: Run reliability tests
         working-directory: spectrum-app

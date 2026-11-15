@@ -22,8 +22,7 @@ public class HotelServiceImpl implements HotelService {
   @Override
   public HotelSearchPage search(HotelSearchCriteria criteria) {
     int offset = Math.multiplyExact(criteria.page(), criteria.limit());
-    return new HotelSearchPage(
-        repository.search(criteria, offset, criteria.limit()), repository.count(criteria));
+    return repository.findPage(criteria, offset, criteria.limit());
   }
 
   @Override

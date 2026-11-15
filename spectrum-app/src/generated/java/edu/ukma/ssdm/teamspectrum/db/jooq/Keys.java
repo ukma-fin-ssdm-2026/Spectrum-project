@@ -5,12 +5,14 @@ package edu.ukma.ssdm.teamspectrum.db.jooq;
 
 
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Users;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.WorkerInvitations;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.AmenitiesRecord;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.BookingsRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.HotelsRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomAmenitiesRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
@@ -38,6 +40,7 @@ public class Keys {
 
     public static final UniqueKey<AmenitiesRecord> AMENITIES_NAME_KEY = Internal.createUniqueKey(Amenities.AMENITIES, DSL.name("amenities_name_key"), new TableField[] { Amenities.AMENITIES.NAME }, true);
     public static final UniqueKey<AmenitiesRecord> AMENITIES_PKEY = Internal.createUniqueKey(Amenities.AMENITIES, DSL.name("amenities_pkey"), new TableField[] { Amenities.AMENITIES.ID }, true);
+    public static final UniqueKey<BookingsRecord> BOOKINGS_PKEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_pkey"), new TableField[] { Bookings.BOOKINGS.ID }, true);
     public static final UniqueKey<HotelsRecord> HOTELS_NAME_KEY = Internal.createUniqueKey(Hotels.HOTELS, DSL.name("hotels_name_key"), new TableField[] { Hotels.HOTELS.NAME }, true);
     public static final UniqueKey<HotelsRecord> HOTELS_PKEY = Internal.createUniqueKey(Hotels.HOTELS, DSL.name("hotels_pkey"), new TableField[] { Hotels.HOTELS.ID }, true);
     public static final UniqueKey<RoomAmenitiesRecord> ROOM_AMENITIES_PKEY = Internal.createUniqueKey(RoomAmenities.ROOM_AMENITIES, DSL.name("room_amenities_pkey"), new TableField[] { RoomAmenities.ROOM_AMENITIES.ROOM_ID, RoomAmenities.ROOM_AMENITIES.AMENITY_ID }, true);
@@ -53,6 +56,9 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<BookingsRecord, UsersRecord> BOOKINGS__BOOKINGS_CLIENT_ID_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_client_id_fkey"), new TableField[] { Bookings.BOOKINGS.CLIENT_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BookingsRecord, HotelsRecord> BOOKINGS__BOOKINGS_HOTEL_ID_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_hotel_id_fkey"), new TableField[] { Bookings.BOOKINGS.HOTEL_ID }, Keys.HOTELS_PKEY, new TableField[] { Hotels.HOTELS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BookingsRecord, RoomsRecord> BOOKINGS__BOOKINGS_ROOM_ID_HOTEL_ID_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_room_id_hotel_id_fkey"), new TableField[] { Bookings.BOOKINGS.ROOM_ID, Bookings.BOOKINGS.HOTEL_ID }, Keys.ROOMS_ID_HOTEL_ID_UNIQUE, new TableField[] { Rooms.ROOMS.ID, Rooms.ROOMS.HOTEL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RoomAmenitiesRecord, AmenitiesRecord> ROOM_AMENITIES__ROOM_AMENITIES_AMENITY_ID_FKEY = Internal.createForeignKey(RoomAmenities.ROOM_AMENITIES, DSL.name("room_amenities_amenity_id_fkey"), new TableField[] { RoomAmenities.ROOM_AMENITIES.AMENITY_ID }, Keys.AMENITIES_PKEY, new TableField[] { Amenities.AMENITIES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RoomAmenitiesRecord, RoomsRecord> ROOM_AMENITIES__ROOM_AMENITIES_ROOM_HOTEL_FK = Internal.createForeignKey(RoomAmenities.ROOM_AMENITIES, DSL.name("room_amenities_room_hotel_fk"), new TableField[] { RoomAmenities.ROOM_AMENITIES.ROOM_ID, RoomAmenities.ROOM_AMENITIES.HOTEL_ID }, Keys.ROOMS_ID_HOTEL_ID_UNIQUE, new TableField[] { Rooms.ROOMS.ID, Rooms.ROOMS.HOTEL_ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RoomsRecord, HotelsRecord> ROOMS__ROOMS_HOTEL_ID_FKEY = Internal.createForeignKey(Rooms.ROOMS, DSL.name("rooms_hotel_id_fkey"), new TableField[] { Rooms.ROOMS.HOTEL_ID }, Keys.HOTELS_PKEY, new TableField[] { Hotels.HOTELS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.RetryConfig;
@@ -86,6 +87,23 @@ class AppConfigTest {
   }
 
   @Test
+  void rejectsInvalidBookingBudgetsAndBatchSizes() {
+    var second = new PositiveDuration(Duration.ofSeconds(1));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BookingConfig(new PositiveDuration(Duration.ofNanos(1)), second, 100, true));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BookingConfig(second, new PositiveDuration(Duration.ofNanos(1)), 100, true));
+    assertThrows(IllegalArgumentException.class, () -> new BookingConfig(second, second, 0, true));
+    assertThrows(
+        ArithmeticException.class,
+        () -> new BookingConfig(second, new PositiveDuration(Duration.ofDays(200_000)), 100, true));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(null, second, 100, true));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(second, null, 100, true));
+  }
+
+  @Test
   void doesNotExposeJwtSecretWhenConfigurationIsPrinted() {
     var config =
         new AppConfig(
@@ -97,11 +115,12 @@ class AppConfigTest {
                 new PositiveDuration(Duration.ofSeconds(5)),
                 new PositiveDuration(Duration.ofSeconds(10)),
                 new RetryConfig(
-                    3,
-                    nonNegativeMillis(200),
-                    nonNegativeMillis(100),
-                    2,
-                    nonNegativeMillis(1000))));
+                    3, nonNegativeMillis(200), nonNegativeMillis(100), 2, nonNegativeMillis(1000))),
+            new BookingConfig(
+                new PositiveDuration(Duration.ofSeconds(1)),
+                new PositiveDuration(Duration.ofSeconds(10)),
+                100,
+                true));
     assertFalse(config.toString().contains("sensitive-test-secret"));
   }
 }

@@ -6,15 +6,18 @@ package edu.ukma.ssdm.teamspectrum.db.jooq.tables;
 
 import edu.ukma.ssdm.teamspectrum.db.jooq.Keys;
 import edu.ukma.ssdm.teamspectrum.db.jooq.Public;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BookingsPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.RoomsPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.HotelsRecord;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
@@ -104,6 +107,21 @@ public class Hotels extends TableImpl<HotelsRecord> {
      */
     public final TableField<HotelsRecord, Double> RATING = createField(DSL.name("rating"), SQLDataType.DOUBLE.nullable(false), this, "");
 
+    /**
+     * The column <code>public.hotels.pending_booking_expiration_seconds</code>.
+     */
+    public final TableField<HotelsRecord, Long> PENDING_BOOKING_EXPIRATION_SECONDS = createField(DSL.name("pending_booking_expiration_seconds"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("86400"), SQLDataType.BIGINT)), this, "");
+
+    /**
+     * The column <code>public.hotels.check_in_time</code>.
+     */
+    public final TableField<HotelsRecord, LocalTime> CHECK_IN_TIME = createField(DSL.name("check_in_time"), SQLDataType.LOCALTIME(6).nullable(false).defaultValue(DSL.field(DSL.raw("'15:00:00'::time without time zone"), SQLDataType.LOCALTIME)), this, "");
+
+    /**
+     * The column <code>public.hotels.time_zone</code>.
+     */
+    public final TableField<HotelsRecord, String> TIME_ZONE = createField(DSL.name("time_zone"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'Europe/Kyiv'::character varying"), SQLDataType.VARCHAR)), this, "");
+
     private Hotels(Name alias, Table<HotelsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -181,6 +199,19 @@ public class Hotels extends TableImpl<HotelsRecord> {
         return Arrays.asList(Keys.HOTELS_NAME_KEY);
     }
 
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, Keys.BOOKINGS__BOOKINGS_HOTEL_ID_FKEY.getInverseKey());
+
+        return _bookings;
+    }
+
     private transient RoomsPath _rooms;
 
     /**
@@ -191,6 +222,13 @@ public class Hotels extends TableImpl<HotelsRecord> {
             _rooms = new RoomsPath(this, null, Keys.ROOMS__ROOMS_HOTEL_ID_FKEY.getInverseKey());
 
         return _rooms;
+    }
+
+    @Override
+    public List<Check<HotelsRecord>> getChecks() {
+        return Arrays.asList(
+            Internal.createCheck(this, DSL.name("hotels_pending_booking_expiration_seconds_check"), "((pending_booking_expiration_seconds > 0))", true)
+        );
     }
 
     @Override

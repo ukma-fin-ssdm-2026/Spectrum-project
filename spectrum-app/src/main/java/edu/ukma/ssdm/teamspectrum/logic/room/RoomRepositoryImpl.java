@@ -9,14 +9,20 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomAmenitiesRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DBUtils;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DatabaseTimeoutPredicate;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import io.smallrye.faulttolerance.api.RetryWhen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,14 +36,25 @@ public class RoomRepositoryImpl implements RoomRepository {
 
   private final DSLContext dsl;
   private final DbConfig dbConfig;
+  private final Clock clock;
+  private final RetryingTransactions transactions;
+  private final HotelRepositoryImpl hotels;
 
   @Inject
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP2",
       justification = "DSLContext is an intentionally shared injected database dependency.")
-  public RoomRepositoryImpl(DSLContext dsl, DbConfig dbConfig) {
+  public RoomRepositoryImpl(
+      DSLContext dsl,
+      DbConfig dbConfig,
+      Clock clock,
+      RetryingTransactions transactions,
+      HotelRepositoryImpl hotels) {
     this.dsl = dsl;
     this.dbConfig = dbConfig;
+    this.clock = clock;
+    this.transactions = transactions;
+    this.hotels = hotels;
   }
 
   private static RoomsRecord mkRoomsRecord(UUID hotelId, CreateRoomCommand request) {
@@ -66,14 +83,15 @@ public class RoomRepositoryImpl implements RoomRepository {
       RoomType roomType,
       org.javamoney.moneta.Money pricePerNight,
       RoomStatus roomStatus) {
-    return new RoomsRecord(
-        roomId,
-        hotelId,
-        roomNumber,
-        mkRoomType(roomType),
-        pricePerNight.getNumber().numberValueExact(BigDecimal.class),
-        pricePerNight.getCurrency().getCurrencyCode(),
-        mkRoomStatus(roomStatus));
+    var record = new RoomsRecord();
+    record.setId(roomId);
+    record.setHotelId(hotelId);
+    record.setRoomNumber(roomNumber);
+    record.setRoomType(mkRoomType(roomType));
+    record.setPricePerNight(pricePerNight.getNumber().numberValueExact(BigDecimal.class));
+    record.setCurrency(pricePerNight.getCurrency().getCurrencyCode());
+    record.setRoomStatus(mkRoomStatus(roomStatus));
+    return record;
   }
 
   private static SelectConditionStep<Record1<UUID>> selectHotelById(
@@ -142,41 +160,50 @@ public class RoomRepositoryImpl implements RoomRepository {
   }
 
   @Override
-  @Retry
-  @ExponentialBackoff
-  @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public RoomMutationResult update(UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-    return dsl.transactionResult(
-        configuration -> {
-          DSLContext tx = DSL.using(configuration);
-          DBUtils.setTransactionTimeout(tx, dbConfig.transactionTimeout());
-          return updateInTransaction(tx, hotelId, roomId, request);
-        });
+    try {
+      return transactions.execute(
+          tx -> updateInTransaction(tx, hotelId, roomId, request),
+          RoomMutationResult.TemporarilyUnavailable::new);
+    } catch (org.jooq.exception.DataAccessException failure) {
+      if ("23505".equals(failure.sqlState())) {
+        return new RoomMutationResult.RoomNumberConflict();
+      }
+      throw failure;
+    }
   }
 
   private RoomMutationResult updateInTransaction(
       DSLContext tx, UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-    selectHotelById(tx, hotelId)
-        .forUpdate()
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
-        .fetchOptional();
-    var existing =
-        mkFindById(tx, hotelId, roomId)
-            .forUpdate()
-            .queryTimeout(dbConfig.queryTimeoutSeconds())
-            .fetchOptional();
+    if (hotels.lockForBooking(tx, hotelId, false).isEmpty()) {
+      return new RoomMutationResult.NotFound();
+    }
+    var existing = lockRowForBooking(tx, hotelId, roomId, false);
     if (existing.isEmpty()) {
       return new RoomMutationResult.NotFound();
     }
 
-    var recordToUpdate = updateRoom(request, existing.orElseThrow());
+    var locked = existing.orElseThrow();
+    Instant now = clock.instant();
+    if (tx.selectOne()
+        .where(BookingAvailability.currentOrFuture(DSL.val(roomId), now))
+        .queryTimeout(dbConfig.queryTimeoutSeconds())
+        .fetchOptional()
+        .isPresent()) {
+      return new RoomMutationResult.BookingConflict();
+    }
+    var recordToUpdate = updateRoom(request, locked);
     if (roomNumberInUse(tx, hotelId, roomId, recordToUpdate.getRoomNumber())) {
       return new RoomMutationResult.RoomNumberConflict();
     }
 
     var updated =
         tx.update(ROOMS)
-            .set(recordToUpdate)
+            .set(ROOMS.ROOM_NUMBER, recordToUpdate.getRoomNumber())
+            .set(ROOMS.ROOM_TYPE, recordToUpdate.getRoomType())
+            .set(ROOMS.PRICE_PER_NIGHT, recordToUpdate.getPricePerNight())
+            .set(ROOMS.CURRENCY, recordToUpdate.getCurrency())
+            .set(ROOMS.ROOM_STATUS, recordToUpdate.getRoomStatus())
             .where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)))
             .returning()
             .queryTimeout(dbConfig.queryTimeoutSeconds())
@@ -222,6 +249,7 @@ public class RoomRepositoryImpl implements RoomRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public RoomPage findPage(UUID hotelId, RoomSearchCriteria criteria, int offset, int limit) {
+    Instant now = clock.instant();
     return dsl.transactionResult(
         configuration -> {
           DSLContext tx = DSL.using(configuration);
@@ -229,19 +257,36 @@ public class RoomRepositoryImpl implements RoomRepository {
 
           long count =
               tx.selectCount()
-                  .from(selectMatchingRooms(tx, hotelId, criteria).asTable())
+                  .from(selectMatchingRooms(tx, hotelId, criteria, now).asTable())
                   .queryTimeout(dbConfig.queryTimeoutSeconds())
                   .fetchOptional(0, Long.class)
                   .orElse(0L);
           List<RoomRecord> rooms =
-              selectMatchingRooms(tx, hotelId, criteria)
+              selectMatchingRooms(tx, hotelId, criteria, now)
                   .orderBy(sortField(criteria))
                   .offset(offset)
                   .limit(limit)
                   .queryTimeout(dbConfig.queryTimeoutSeconds())
                   .fetch(record -> toRoom(record, fetchAmenities(tx, record.getId())));
 
-          return new RoomPage(rooms, count);
+          java.util.Map<RoomType, Long> availableCounts = null;
+          if (criteria.checkIn() != null) {
+            availableCounts = new EnumMap<>(RoomType.class);
+            for (RoomType type : RoomType.values()) {
+              availableCounts.put(type, 0L);
+            }
+            var grouped =
+                tx.select(ROOMS.ROOM_TYPE, DSL.count())
+                    .from(ROOMS)
+                    .where(matching(hotelId, criteria, now))
+                    .groupBy(ROOMS.ROOM_TYPE)
+                    .queryTimeout(dbConfig.queryTimeoutSeconds())
+                    .fetch();
+            for (var row : grouped) {
+              availableCounts.put(RoomType.valueOf(row.value1().name()), row.value2().longValue());
+            }
+          }
+          return new RoomPage(rooms, count, availableCounts);
         },
         Isolation.REPEATABLE_READ);
   }
@@ -259,9 +304,53 @@ public class RoomRepositoryImpl implements RoomRepository {
     return context.selectFrom(ROOMS).where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)));
   }
 
+  public Optional<UUID> findHotelId(DSLContext tx, UUID roomId) {
+    return tx.select(ROOMS.HOTEL_ID)
+        .from(ROOMS)
+        .where(ROOMS.ID.eq(roomId))
+        .queryTimeout(dbConfig.queryTimeoutSeconds())
+        .fetchOptional(ROOMS.HOTEL_ID);
+  }
+
+  /** Lock a room and advance its revision before exposing a booking snapshot. */
+  public Optional<BookingRoomSnapshot> lockForBooking(
+      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
+    return lockRowForBooking(tx, hotelId, roomId, skipLocked)
+        .map(
+            room ->
+                new BookingRoomSnapshot(
+                    room.getId(),
+                    room.getRoomStatus()
+                        == edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.ACTIVE,
+                    room.getPricePerNight(),
+                    room.getCurrency()));
+  }
+
+  private Optional<RoomsRecord> lockRowForBooking(
+      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
+    var query = mkFindById(tx, hotelId, roomId).forUpdate();
+    var room =
+        skipLocked
+            ? query.skipLocked().queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional()
+            : query.queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional();
+    room.ifPresent(
+        locked -> {
+          tx.update(ROOMS)
+              .set(ROOMS.BOOKING_REVISION, ROOMS.BOOKING_REVISION.plus(1L))
+              .where(ROOMS.ID.eq(roomId))
+              .queryTimeout(dbConfig.queryTimeoutSeconds())
+              .execute();
+          locked.setBookingRevision(locked.getBookingRevision() + 1L);
+        });
+    return room;
+  }
+
+  public record BookingRoomSnapshot(
+      UUID roomId, boolean active, BigDecimal pricePerNight, String currency) {}
+
   private static SelectConditionStep<RoomsRecord> selectMatchingRooms(
-      DSLContext context, UUID hotelId, RoomSearchCriteria criteria) {
-    return context.selectFrom(ROOMS).where(matching(hotelId, criteria));
+      DSLContext context, UUID hotelId, RoomSearchCriteria criteria, Instant now) {
+    return context.selectFrom(ROOMS).where(matching(hotelId, criteria, now));
   }
 
   private Optional<RoomRecord> findById(DSLContext ctx, UUID hotelId, UUID roomId) {
@@ -324,8 +413,17 @@ public class RoomRepositoryImpl implements RoomRepository {
         amenities);
   }
 
-  private static Condition matching(UUID hotelId, RoomSearchCriteria criteria) {
+  private static Condition matching(UUID hotelId, RoomSearchCriteria criteria, Instant now) {
     Condition condition = DSL.trueCondition();
+    if (criteria.checkIn() != null) {
+      condition =
+          condition
+              .and(ROOMS.ROOM_STATUS.eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.ACTIVE))
+              .and(
+                  BookingAvailability.blocking(
+                          ROOMS.ID, criteria.checkIn(), criteria.checkOut(), now)
+                      .not());
+    }
     if (hotelId != null) {
       condition = condition.and(ROOMS.HOTEL_ID.eq(hotelId));
     }
