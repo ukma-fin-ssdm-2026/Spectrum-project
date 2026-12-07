@@ -136,7 +136,7 @@ class BookingAcceptanceTest {
     given()
         .cookie("access_token", worker)
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/approve")
+        .put(PATH + "/" + id)
         .then()
         .statusCode(200)
         .body("status", equalTo("APPROVED"));
@@ -151,7 +151,7 @@ class BookingAcceptanceTest {
     given()
         .cookie("access_token", token(clientId, Role.CLIENT))
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/cancel")
+        .delete(PATH + "/" + id)
         .then()
         .statusCode(200)
         .body("status", equalTo("CANCELLED"));
@@ -159,7 +159,7 @@ class BookingAcceptanceTest {
     given()
         .cookie("access_token", worker)
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/approve")
+        .put(PATH + "/" + id)
         .then()
         .statusCode(409);
     book("2030-06-05", "2030-06-07", 201);
@@ -222,7 +222,7 @@ class BookingAcceptanceTest {
     given()
         .cookie("access_token", token(UUID.randomUUID(), Role.WORKER))
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/approve")
+        .put(PATH + "/" + id)
         .then()
         .statusCode(409);
     book("2030-06-05", "2030-06-07", 201);
@@ -242,13 +242,13 @@ class BookingAcceptanceTest {
     given()
         .cookie("access_token", token(clientId, Role.CLIENT))
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/cancel")
+        .delete(PATH + "/" + id)
         .then()
         .statusCode(409);
     given()
         .cookie("access_token", token(UUID.randomUUID(), Role.WORKER))
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/cancel")
+        .delete(PATH + "/" + id)
         .then()
         .statusCode(200);
     assertEquals(1, dsl.fetchCount(BOOKINGS, BOOKINGS.HOTEL_ID.eq(hotelId)));
@@ -290,22 +290,18 @@ class BookingAcceptanceTest {
 
     String id = book("2030-06-05", "2030-06-07", 201);
     String worker = token(UUID.randomUUID(), Role.WORKER);
-    given()
-        .cookie("access_token", worker)
-        .post(PATH + "/" + id + "/approve")
-        .then()
-        .statusCode(415);
+    given().cookie("access_token", worker).put(PATH + "/" + id).then().statusCode(415);
     given()
         .cookie("access_token", worker)
         .contentType(ContentType.JSON)
-        .post(PATH + "/" + id + "/approve")
+        .put(PATH + "/" + id)
         .then()
         .statusCode(200);
     given()
         .cookie("access_token", token(clientId, Role.CLIENT))
         .contentType(ContentType.JSON)
         .body("{invalid json")
-        .post(PATH + "/" + id + "/cancel")
+        .delete(PATH + "/" + id)
         .then()
         .statusCode(400);
     given()

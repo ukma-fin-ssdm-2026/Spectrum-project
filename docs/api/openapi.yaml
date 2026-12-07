@@ -574,7 +574,7 @@ tags:
   description: Account registration and login
 - name: Booking settings
 - name: Bookings
-  description: Booking requests and worker approval
+  description: "Booking requests, approval, and cancellation"
 - name: Hotels
   description: Hotel management
 - name: Rooms
@@ -617,7 +617,9 @@ paths:
         - ADMIN
   /v1/api/bookings:
     get:
-      summary: "List own bookings or, for workers, all bookings"
+      summary: List bookings
+      description: Clients see their own bookings. Workers see all bookings. Results
+        are paginated and can be filtered by hotel and booking status.
       tags:
       - Bookings
       parameters:
@@ -645,20 +647,14 @@ paths:
         schema:
           $ref: "#/components/schemas/BookingStatus"
       responses:
-        "400":
-          description: Invalid request or stay dates
         "401":
           description: Login required
         "403":
           description: Insufficient permissions or another client's booking
-        "404":
-          description: Booking or room not found
-        "409":
-          description: Booking state or room availability conflict
-        "415":
-          description: Booking writes require application/json
         "503":
           description: Inventory temporarily unavailable; retry the request
+        "400":
+          description: Invalid filter or pagination parameter
         "200":
           description: Paginated bookings
           content:
@@ -671,6 +667,9 @@ paths:
         - WORKER
     post:
       summary: Request a booking
+      description: "Clients can request an active, available room for a future stay.\
+        \ The booking starts in PENDING status and holds the room for the requested\
+        \ dates."
       tags:
       - Bookings
       requestBody:
@@ -680,20 +679,21 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateBooking"
       responses:
-        "400":
-          description: Invalid request or stay dates
         "401":
           description: Login required
         "403":
           description: Insufficient permissions or another client's booking
-        "404":
-          description: Booking or room not found
-        "409":
-          description: Booking state or room availability conflict
-        "415":
-          description: Booking writes require application/json
         "503":
           description: Inventory temporarily unavailable; retry the request
+        "400":
+          description: Invalid request or stay dates
+        "404":
+          description: Hotel or room not found
+        "409":
+          description: "Room is inactive or unavailable, or check-in time has been\
+            \ reached"
+        "415":
+          description: Content-Type must be application/json
         "201":
           description: Booking created with price and policy snapshots
           content:
@@ -705,7 +705,8 @@ paths:
         - CLIENT
   /v1/api/bookings/{bookingId}:
     get:
-      summary: Fetch an own booking or any booking for workers
+      summary: Get a booking
+      description: Clients can read their own bookings. Workers can read any booking.
       tags:
       - Bookings
       parameters:
@@ -715,20 +716,14 @@ paths:
         schema:
           $ref: "#/components/schemas/UUID"
       responses:
-        "400":
-          description: Invalid request or stay dates
         "401":
           description: Login required
         "403":
           description: Insufficient permissions or another client's booking
-        "404":
-          description: Booking or room not found
-        "409":
-          description: Booking state or room availability conflict
-        "415":
-          description: Booking writes require application/json
         "503":
           description: Inventory temporarily unavailable; retry the request
+        "404":
+          description: Booking not found
         "200":
           description: Booking details
           content:
@@ -739,44 +734,13 @@ paths:
       - SecurityScheme:
         - CLIENT
         - WORKER
-  /v1/api/bookings/{bookingId}/approve:
-    post:
-      summary: Approve a pending booking
-      tags:
-      - Bookings
-      parameters:
-      - name: bookingId
-        in: path
-        required: true
-        schema:
-          $ref: "#/components/schemas/UUID"
-      responses:
-        "400":
-          description: Invalid request or stay dates
-        "401":
-          description: Login required
-        "403":
-          description: Insufficient permissions or another client's booking
-        "404":
-          description: Booking or room not found
-        "409":
-          description: Booking state or room availability conflict
-        "415":
-          description: Booking writes require application/json
-        "503":
-          description: Inventory temporarily unavailable; retry the request
-        "200":
-          description: Booking approved or already approved
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Booking"
-      security:
-      - SecurityScheme:
-        - WORKER
-  /v1/api/bookings/{bookingId}/cancel:
-    post:
-      summary: Cancel an own booking before check-in or any booking for workers
+    delete:
+      summary: Cancel a booking
+      description: "Clients can cancel their own PENDING or APPROVED bookings before\
+        \ check-in. Workers can cancel those bookings at any time. Cancellation releases\
+        \ the room and keeps the booking record with status CANCELLED. Repeating cancellation\
+        \ returns the existing cancelled booking. Send Content-Type: application/json\
+        \ with or without a body."
       tags:
       - Bookings
       parameters:
@@ -786,26 +750,27 @@ paths:
         schema:
           $ref: "#/components/schemas/UUID"
       requestBody:
+        description: Optional cancellation reason of up to 1000 characters
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CancelBooking"
         required: false
       responses:
-        "400":
-          description: Invalid request or stay dates
         "401":
           description: Login required
         "403":
           description: Insufficient permissions or another client's booking
-        "404":
-          description: Booking or room not found
-        "409":
-          description: Booking state or room availability conflict
-        "415":
-          description: Booking writes require application/json
         "503":
           description: Inventory temporarily unavailable; retry the request
+        "400":
+          description: Invalid JSON or reason exceeds 1000 characters
+        "404":
+          description: Booking not found
+        "409":
+          description: The client has reached the check-in cutoff
+        "415":
+          description: Content-Type must be application/json
         "200":
           description: Booking cancelled or already cancelled
           content:
@@ -815,6 +780,41 @@ paths:
       security:
       - SecurityScheme:
         - CLIENT
+        - WORKER
+    put:
+      summary: Approve a booking
+      description: "Workers can change an unexpired PENDING booking to APPROVED. Repeating\
+        \ approval returns the existing approved booking. Send Content-Type: application/json\
+        \ with an empty body."
+      tags:
+      - Bookings
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "401":
+          description: Login required
+        "403":
+          description: Insufficient permissions or another client's booking
+        "503":
+          description: Inventory temporarily unavailable; retry the request
+        "404":
+          description: Booking not found
+        "409":
+          description: The booking is cancelled or its approval deadline has passed
+        "415":
+          description: Content-Type must be application/json
+        "200":
+          description: Booking approved or already approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+      security:
+      - SecurityScheme:
         - WORKER
   /v1/api/hotels:
     get:

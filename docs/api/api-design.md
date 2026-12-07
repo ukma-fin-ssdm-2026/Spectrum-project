@@ -59,9 +59,9 @@ fields:
 | PUT | `/v1/api/hotels/{hotelId}/rooms/{roomId}` | Update supplied room fields (WORKER) | 200 | 400, 401, 403, 404, 409 |
 | POST | `/v1/api/bookings` | Request a booking (CLIENT) | 201 | 400, 401, 403, 404, 409, 415, 503 |
 | GET | `/v1/api/bookings` | List own bookings, or all bookings for WORKER | 200 | 400, 401, 403, 503 |
-| GET | `/v1/api/bookings/{bookingId}` | Fetch an own booking, or any booking for WORKER | 200 | 400, 401, 403, 404, 503 |
-| POST | `/v1/api/bookings/{bookingId}/approve` | Approve a booking (WORKER) | 200 | 401, 403, 404, 409, 415, 503 |
-| POST | `/v1/api/bookings/{bookingId}/cancel` | Cancel an own booking before check-in, or any booking for WORKER | 200 | 400, 401, 403, 404, 409, 415, 503 |
+| GET | `/v1/api/bookings/{bookingId}` | Get one of the client's own bookings, or any booking for WORKER | 200 | 401, 403, 404, 503 |
+| PUT | `/v1/api/bookings/{bookingId}` | Approve a pending booking (WORKER) | 200 | 401, 403, 404, 409, 415, 503 |
+| DELETE | `/v1/api/bookings/{bookingId}` | Cancel one of the client's own bookings before check-in, or any booking for WORKER | 200 | 400, 401, 403, 404, 409, 415, 503 |
 | GET / PUT | `/v1/api/hotels/{hotelId}/booking-settings` | Read or replace hotel policy (ADMIN) | 200 | 400, 401, 403, 404, 503 |
 
 `404` responses from resource lookups and mutation failures currently have empty bodies. A room
@@ -107,15 +107,30 @@ The room update body is a partial update: omitted or `null` fields are left unch
 `amenities` replaces the room's amenity set; omitting it preserves the current set. An empty object
 is accepted and leaves the room unchanged.
 
+### Booking lifecycle
+
+Creation requires `hotelId`, `roomId`, `checkIn`, and `checkOut`. The room must belong to the
+specified hotel or creation returns 404. A new booking starts as `PENDING` and holds the room
+for the requested dates.
+
+Workers use `PUT` with an empty body to approve an unexpired `PENDING` booking. The response
+returns the `APPROVED` booking. Repeating approval returns the existing approved booking.
+Attempting to approve a cancelled or expired booking returns 409.
+
+Clients use `DELETE` to cancel their own `PENDING` or `APPROVED` bookings before the scheduled
+check-in time. Workers can cancel those bookings at any time. The request accepts an optional
+JSON object with a `reason` of up to 1000 characters. Cancellation releases the room and returns
+the retained booking record with status `CANCELLED`. Repeating cancellation returns the existing
+cancelled booking. A client's attempt to cancel an active booking at or after check-in returns 409.
+
+All booking writes require `Content-Type: application/json`, including empty approval and
+cancellation requests. Missing or unsupported media types return 415.
+
 ### Status codes and validation
 
-Booking creation requires `hotelId`, `roomId`, `checkIn` and `checkOut`. The room must
-belong to the specified hotel or creation returns 404. Approval has no request body.
-Cancellation accepts an optional JSON object containing `reason` (up to 1000 characters).
-All booking writes require `Content-Type: application/json`, including empty approval and
-cancellation requests. Missing or unsupported media types return 415. Hotel policy accepts
-`pendingBookingExpiration` (positive ISO duration in whole seconds), `checkInTime` (local
-time in whole seconds) and `timeZone` (IANA zone). Policy is persisted per hotel by ADMIN.
+Hotel policy accepts `pendingBookingExpiration` (positive ISO duration in whole seconds),
+`checkInTime` (local time in whole seconds) and `timeZone` (IANA zone). Policy is persisted
+per hotel by ADMIN.
 
 Booking/settings factories return field errors for invalid inputs; expected domain failures
 are mapped from sealed service outcomes. Inventory conflicts return 409 and exhausted

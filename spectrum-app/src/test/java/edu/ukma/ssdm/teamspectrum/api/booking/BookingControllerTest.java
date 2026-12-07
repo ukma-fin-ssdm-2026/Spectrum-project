@@ -184,13 +184,13 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token)
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(403);
     given()
         .cookie(AuthController.authTokenName, token)
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(403);
     verifyNoInteractions(service);
@@ -246,7 +246,7 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(403);
     verifyNoInteractions(service);
@@ -258,7 +258,7 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token(Role.WORKER))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(200);
     verify(service).approve(ID);
@@ -270,14 +270,14 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token(Role.WORKER))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(409);
     when(service.approve(ID)).thenReturn(new BookingMutationResult.TemporarilyUnavailable());
     given()
         .cookie(AuthController.authTokenName, token(Role.WORKER))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(503)
         .header("Retry-After", equalTo("1"));
@@ -293,7 +293,7 @@ class BookingControllerTest {
         .contentType(ContentType.JSON)
         .body("{\"reason\":\"Changed plans\"}")
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(200);
     verify(service)
@@ -307,7 +307,7 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(200);
   }
@@ -319,7 +319,7 @@ class BookingControllerTest {
         .contentType(ContentType.JSON)
         .body("{")
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(400);
     verifyNoInteractions(service);
@@ -332,7 +332,7 @@ class BookingControllerTest {
         .contentType(ContentType.JSON)
         .body("{\"reason\":\"" + "x".repeat(1001) + "\"}")
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(400)
         .body("fields[0].path", equalTo("reason"));
@@ -346,7 +346,7 @@ class BookingControllerTest {
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
         .contentType(ContentType.JSON)
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(403);
   }
@@ -379,12 +379,12 @@ class BookingControllerTest {
   void emptyMutationsRequireJsonContentType() {
     given()
         .cookie(AuthController.authTokenName, token(Role.WORKER))
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(415);
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(415);
     verifyNoInteractions(service);
@@ -396,14 +396,14 @@ class BookingControllerTest {
         .cookie(AuthController.authTokenName, token(Role.WORKER))
         .contentType(ContentType.TEXT)
         .body("{}")
-        .post(BASE + "/" + ID + "/approve")
+        .put(BASE + "/" + ID)
         .then()
         .statusCode(415);
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
         .contentType(ContentType.TEXT)
         .body("{}")
-        .post(BASE + "/" + ID + "/cancel")
+        .delete(BASE + "/" + ID)
         .then()
         .statusCode(415);
     verifyNoInteractions(service);

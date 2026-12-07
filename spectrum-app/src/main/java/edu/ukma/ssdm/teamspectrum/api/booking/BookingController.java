@@ -18,13 +18,18 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotAuthorizedException;
+import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.UUID;
@@ -40,15 +45,11 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 @RolesAllowed({Role.Values.CLIENT, Role.Values.WORKER})
-@Tag(name = "Bookings", description = "Booking requests and worker approval")
-@APIResponse(responseCode = "400", description = "Invalid request or stay dates")
+@Tag(name = "Bookings", description = "Booking requests, approval, and cancellation")
 @APIResponse(responseCode = "401", description = "Login required")
 @APIResponse(
     responseCode = "403",
     description = "Insufficient permissions or another client's booking")
-@APIResponse(responseCode = "404", description = "Booking or room not found")
-@APIResponse(responseCode = "409", description = "Booking state or room availability conflict")
-@APIResponse(responseCode = "415", description = "Booking writes require application/json")
 @APIResponse(
     responseCode = "503",
     description = "Inventory temporarily unavailable; retry the request")
@@ -75,7 +76,17 @@ public class BookingController {
 
   @POST
   @RolesAllowed(Role.Values.CLIENT)
-  @Operation(summary = "Request a booking")
+  @Operation(
+      summary = "Request a booking",
+      description =
+          "Clients can request an active, available room for a future stay. "
+              + "The booking starts in PENDING status and holds the room for the requested dates.")
+  @APIResponse(responseCode = "400", description = "Invalid request or stay dates")
+  @APIResponse(responseCode = "404", description = "Hotel or room not found")
+  @APIResponse(
+      responseCode = "409",
+      description = "Room is inactive or unavailable, or check-in time has been reached")
+  @APIResponse(responseCode = "415", description = "Content-Type must be application/json")
   @APIResponse(
       responseCode = "201",
       description = "Booking created with price and policy snapshots",
@@ -93,7 +104,12 @@ public class BookingController {
   }
 
   @GET
-  @Operation(summary = "List own bookings or, for workers, all bookings")
+  @Operation(
+      summary = "List bookings",
+      description =
+          "Clients see their own bookings. Workers see all bookings. "
+              + "Results are paginated and can be filtered by hotel and booking status.")
+  @APIResponse(responseCode = "400", description = "Invalid filter or pagination parameter")
   @APIResponse(
       responseCode = "200",
       description = "Paginated bookings",
@@ -132,7 +148,10 @@ public class BookingController {
 
   @GET
   @Path("/{bookingId}")
-  @Operation(summary = "Fetch an own booking or any booking for workers")
+  @Operation(
+      summary = "Get a booking",
+      description = "Clients can read their own bookings. Workers can read any booking.")
+  @APIResponse(responseCode = "404", description = "Booking not found")
   @APIResponse(
       responseCode = "200",
       description = "Booking details",
@@ -152,10 +171,20 @@ public class BookingController {
     };
   }
 
-  @POST
-  @Path("/{bookingId}/approve")
+  @PUT
+  @Path("/{bookingId}")
   @RolesAllowed(Role.Values.WORKER)
-  @Operation(summary = "Approve a pending booking")
+  @Operation(
+      summary = "Approve a booking",
+      description =
+          "Workers can change an unexpired PENDING booking to APPROVED. "
+              + "Repeating approval returns the existing approved booking. "
+              + "Send Content-Type: application/json with an empty body.")
+  @APIResponse(responseCode = "404", description = "Booking not found")
+  @APIResponse(
+      responseCode = "409",
+      description = "The booking is cancelled or its approval deadline has passed")
+  @APIResponse(responseCode = "415", description = "Content-Type must be application/json")
   @APIResponse(
       responseCode = "200",
       description = "Booking approved or already approved",
@@ -163,13 +192,25 @@ public class BookingController {
           @Content(
               mediaType = MediaType.APPLICATION_JSON,
               schema = @Schema(implementation = Booking.class)))
-  public Response approve(@PathParam("bookingId") UUID bookingId) {
+  public Response approve(@PathParam("bookingId") UUID bookingId, @Context HttpHeaders headers) {
+    requireJsonContentType(headers);
     return mutation(service.approve(bookingId), Response.Status.OK);
   }
 
-  @POST
-  @Path("/{bookingId}/cancel")
-  @Operation(summary = "Cancel an own booking before check-in or any booking for workers")
+  @DELETE
+  @Path("/{bookingId}")
+  @Operation(
+      summary = "Cancel a booking",
+      description =
+          "Clients can cancel their own PENDING or APPROVED bookings before check-in. "
+              + "Workers can cancel those bookings at any time. Cancellation releases the room "
+              + "and keeps the booking record with status CANCELLED. Repeating cancellation "
+              + "returns the existing cancelled booking. Send Content-Type: application/json "
+              + "with or without a body.")
+  @APIResponse(responseCode = "400", description = "Invalid JSON or reason exceeds 1000 characters")
+  @APIResponse(responseCode = "404", description = "Booking not found")
+  @APIResponse(responseCode = "409", description = "The client has reached the check-in cutoff")
+  @APIResponse(responseCode = "415", description = "Content-Type must be application/json")
   @APIResponse(
       responseCode = "200",
       description = "Booking cancelled or already cancelled",
@@ -179,19 +220,29 @@ public class BookingController {
               schema = @Schema(implementation = Booking.class)))
   public Response cancel(
       @PathParam("bookingId") UUID bookingId,
+      @Context HttpHeaders headers,
       @RequestBody(
+              description = "Optional cancellation reason of up to 1000 characters",
               required = false,
               content =
                   @Content(
                       mediaType = MediaType.APPLICATION_JSON,
                       schema = @Schema(implementation = CancelBooking.class)))
           CancelBooking request) {
+    requireJsonContentType(headers);
     return switch (commands.cancel(request)) {
       case ParseResult.Valid<CancelBookingCommand> valid ->
           mutation(service.cancel(bookingId, actor(), valid.value()), Response.Status.OK);
       case ParseResult.Invalid<CancelBookingCommand> invalid ->
           ParseResponses.badRequest(invalid.issues());
     };
+  }
+
+  private static void requireJsonContentType(HttpHeaders headers) {
+    MediaType mediaType = headers.getMediaType();
+    if (mediaType == null || !MediaType.APPLICATION_JSON_TYPE.isCompatible(mediaType)) {
+      throw new NotSupportedException("Content-Type must be application/json");
+    }
   }
 
   private BookingActor actor() {

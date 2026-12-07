@@ -88,9 +88,9 @@ pagination. Pending/approved current or future stays prevent room edits and deac
 
 ## Authorization and validation
 
-The booking API is `/v1/api/bookings`: POST creates, GET lists, GET `/{id}` reads,
-POST `/{id}/approve` approves and POST `/{id}/cancel` cancels. JWT subject UUID is the
-client identity; the email-based principal name is not used for ownership.
+At `/v1/api/bookings`, POST creates a booking and GET lists bookings.
+At `/v1/api/bookings/{bookingId}`, GET reads the booking, PUT approves it, and DELETE cancels it.
+The API uses the JWT subject UUID as the client identity when checking ownership.
 
 Booking writes require `Content-Type: application/json`, including approval and cancellation
 with no body. Cancellation accepts an optional typed JSON body with `reason`; an empty request

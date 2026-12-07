@@ -153,12 +153,12 @@ curl -i -X POST "$BASE_URL/v1/api/bookings" \
   -H 'Content-Type: application/json' -b cookies.txt \
   -d "{\"hotelId\":\"$HOTEL_ID\",\"roomId\":\"$ROOM_ID\",\"checkIn\":\"2030-06-05\",\"checkOut\":\"2030-06-07\"}"
 
-# Approval requires a worker cookie and the JSON header, even with no body.
-curl -i -X POST "$BASE_URL/v1/api/bookings/$BOOKING_ID/approve" \
-  -H 'Content-Type: application/json' -b cookies.txt
+# A worker approves a pending booking with an empty request body.
+curl -i -X PUT "$BASE_URL/v1/api/bookings/$BOOKING_ID" \
+  -H 'Content-Type: application/json' -b worker-cookies.txt
 
-# The owning client may cancel before check-in; workers may cancel at any time.
-curl -i -X POST "$BASE_URL/v1/api/bookings/$BOOKING_ID/cancel" \
+# The owning client may cancel before check-in. Workers may cancel at any time.
+curl -i -X DELETE "$BASE_URL/v1/api/bookings/$BOOKING_ID" \
   -H 'Content-Type: application/json' -b cookies.txt \
   -d '{"reason":"Plans changed"}'
 
@@ -168,6 +168,8 @@ curl -i -X PUT "$BASE_URL/v1/api/hotels/$HOTEL_ID/booking-settings" \
   -d '{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","timeZone":"Europe/Kyiv"}'
 ```
 
-Omitting the content type on approval/cancellation returns 415. Cancellation may omit its
-body when the JSON header is present. Policy changes apply to future bookings; existing
-bookings retain their snapshots.
+Save the worker's login cookie in `worker-cookies.txt` for the approval example. Approval and
+cancellation both require the JSON header, including when the body is empty. A successful
+response returns the booking with status `APPROVED` or `CANCELLED`. Repeating approval on an
+approved booking or cancellation on a cancelled booking returns the existing booking.
+Policy changes apply to future bookings and existing bookings retain their snapshots.
