@@ -5,12 +5,10 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 
-import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomAmenitiesRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -29,13 +27,6 @@ import org.jooq.impl.DSL;
 
 @ApplicationScoped
 public class RoomRepositoryImpl implements RoomRepository {
-  private final DbConfig dbConfig;
-
-  @Inject
-  public RoomRepositoryImpl(DbConfig dbConfig) {
-    this.dbConfig = dbConfig;
-  }
-
   @Override
   public Optional<RoomRecord> insert(DSLContext tx, UUID hotelId, CreateRoomCommand command) {
     return tx.insertInto(ROOMS)
@@ -49,7 +40,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .onConflict(ROOMS.HOTEL_ID, ROOMS.ROOM_NUMBER)
         .doNothing()
         .returning()
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetchOptional(RoomRepositoryImpl::toRoom);
   }
 
@@ -64,7 +54,6 @@ public class RoomRepositoryImpl implements RoomRepository {
             .set(ROOMS.ROOM_STATUS, dbStatus(room.roomStatus()))
             .where(identifiedRoom(room.hotelId(), room.id()))
             .returning()
-            .queryTimeout(dbConfig.queryTimeoutSeconds())
             .fetchSingle());
   }
 
@@ -92,7 +81,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .set(ROOMS.BOOKING_REVISION, ROOMS.BOOKING_REVISION.plus(1L))
         .where(identifiedRoom(hotelId, roomId))
         .returning()
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetchOptional();
   }
 
@@ -100,7 +88,6 @@ public class RoomRepositoryImpl implements RoomRepository {
   public boolean hasCurrentOrFutureBooking(DSLContext tx, UUID roomId, Instant now) {
     return tx.selectOne()
         .where(BookingAvailability.currentOrFuture(DSL.val(roomId), now))
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetchOptional()
         .isPresent();
   }
@@ -116,7 +103,6 @@ public class RoomRepositoryImpl implements RoomRepository {
                 .and(ROOMS.ROOM_NUMBER.eq(roomNumber))
                 .and(ROOMS.ID.ne(roomId)))
         .limit(1)
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetchOptional()
         .isPresent();
   }
@@ -125,7 +111,6 @@ public class RoomRepositoryImpl implements RoomRepository {
   public Optional<RoomRecord> findById(DSLContext tx, UUID hotelId, UUID roomId) {
     return tx.selectFrom(ROOMS)
         .where(identifiedRoom(hotelId, roomId))
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetchOptional(RoomRepositoryImpl::toRoom);
   }
 
@@ -142,7 +127,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .orderBy(sortField(criteria))
         .offset(offset)
         .limit(limit)
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetch(RoomRepositoryImpl::toRoom);
   }
 
@@ -152,7 +136,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         tx.selectCount()
             .from(ROOMS)
             .where(matching(hotelId, criteria, now))
-            .queryTimeout(dbConfig.queryTimeoutSeconds())
             .fetchSingle(0, Long.class);
     return Objects.requireNonNull(count, "Room count query returned NULL");
   }
@@ -164,7 +147,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .from(ROOMS)
         .where(matching(hotelId, criteria, now))
         .groupBy(ROOMS.ROOM_TYPE)
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetch()
         .collect(
             Collectors.toMap(
@@ -178,7 +160,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .join(AMENITIES)
         .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))
         .where(ROOM_AMENITIES.ROOM_ID.in(roomIds))
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetch()
         .collect(
             Collectors.groupingBy(
@@ -196,7 +177,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .doUpdate()
         .set(AMENITIES.NAME, DSL.excluded(AMENITIES.NAME))
         .returning(AMENITIES.ID)
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .fetch(AMENITIES.ID);
   }
 
@@ -208,7 +188,6 @@ public class RoomRepositoryImpl implements RoomRepository {
         .set(joins)
         .onConflict(ROOM_AMENITIES.ROOM_ID, ROOM_AMENITIES.AMENITY_ID)
         .doNothing()
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .execute();
   }
 
@@ -216,7 +195,6 @@ public class RoomRepositoryImpl implements RoomRepository {
   public void deleteRoomAmenities(DSLContext tx, UUID roomId, UUID hotelId) {
     tx.deleteFrom(ROOM_AMENITIES)
         .where(ROOM_AMENITIES.ROOM_ID.eq(roomId).and(ROOM_AMENITIES.HOTEL_ID.eq(hotelId)))
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
         .execute();
   }
 
