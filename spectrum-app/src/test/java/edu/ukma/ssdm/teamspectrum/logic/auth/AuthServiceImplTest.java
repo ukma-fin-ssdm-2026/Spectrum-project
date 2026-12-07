@@ -63,6 +63,7 @@ class AuthServiceImplTest {
     when(userFactory.normalizeEmail(email)).thenReturn(email);
     when(userFactory.create(email, password)).thenReturn(user);
     when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
+    when(userRepository.add(user)).thenReturn(true);
 
     var logger = Logger.getLogger(AuthServiceImpl.class.getName());
     var previousLevel = logger.getLevel();
