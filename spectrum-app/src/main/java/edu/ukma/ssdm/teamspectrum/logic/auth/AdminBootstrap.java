@@ -8,12 +8,14 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Creates the initial administrator when explicitly enabled by the deployment operator.
  */
+@SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 @ApplicationScoped
 public class AdminBootstrap {
   private final UserRepository userRepository;
@@ -21,11 +23,11 @@ public class AdminBootstrap {
   @ConfigProperty(name = "bootstrap.admin.enabled", defaultValue = "false")
   boolean enabled;
 
-  @ConfigProperty(name = "bootstrap.admin.email", defaultValue = "")
-  String email;
+  @ConfigProperty(name = "bootstrap.admin.email")
+  Optional<String> configuredEmail;
 
-  @ConfigProperty(name = "bootstrap.admin.password", defaultValue = "")
-  String password;
+  @ConfigProperty(name = "bootstrap.admin.password")
+  Optional<String> configuredPassword;
 
   @Inject
   @SuppressFBWarnings(
@@ -40,6 +42,8 @@ public class AdminBootstrap {
       return;
     }
 
+    String email = configuredEmail.orElse("");
+    String password = configuredPassword.orElse("");
     if (email.isBlank() || password.isBlank()) {
       throw new IllegalStateException(
           "Bootstrap admin email and password must be configured when bootstrap is enabled");
