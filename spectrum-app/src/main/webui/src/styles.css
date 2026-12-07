@@ -88,6 +88,24 @@ input.invalid { border-color: var(--danger); }
 .field-error { color: var(--danger); font-size: 0.8rem; }
 .actions { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; }
 form.grid > .alert { grid-column: 1 / -1; margin-bottom: 0; }
+/* Hotel search: main fields in one row, then three filter groups that can be collapsed. */
+form.search { display: grid; gap: 1rem; }
+.search-main { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
+.filter-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; align-items: start; }
+.filter-group { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.filter-group summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; cursor: pointer;
+  padding: 0.6rem 0.8rem; font-weight: 600; color: var(--plum); list-style: none; border-radius: 10px;
+}
+.filter-group summary::-webkit-details-marker { display: none; }
+.filter-group summary::after { content: "▾"; color: var(--plum); transition: transform 0.15s; }
+.filter-group[open] summary::after { transform: rotate(180deg); }
+.filter-group summary:hover { background: rgb(236 223 210 / 45%); }
+.filter-group summary:focus-visible { outline: 2px solid var(--berry); outline-offset: 2px; }
+.filter-summary { margin-left: auto; font-weight: 400; font-size: 0.85rem; color: var(--berry); }
+.filter-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0 0.8rem 0.8rem; }
+.filter-fields > label:only-child, .filter-fields > .hint { grid-column: 1 / -1; }
+.hint { font-size: 0.8rem; margin: 0; }
 form.booking { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; margin-top: 0.25rem; }
 form.booking > .alert, form.booking > button { grid-column: 1 / -1; }
 

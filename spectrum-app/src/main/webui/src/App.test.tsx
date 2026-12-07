@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
+import { resetRates } from "./rates";
 import { SessionProvider } from "./session";
 
 type Routes = Record<string, { status: number; body?: unknown }>;
@@ -38,7 +39,10 @@ function renderAt(path: string) {
   );
 }
 
-beforeEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  resetRates();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("hotel search", () => {
@@ -90,6 +94,69 @@ describe("hotel search", () => {
 
     expect(await screen.findByText("Дата у форматі дд.мм.рррр.")).toBeInTheDocument();
     expect(calls.filter((c) => c.url.startsWith("/v1/api/hotels")).length).toBe(searchesBefore);
+  });
+});
+
+describe("filter groups", () => {
+  const emptyPage = { status: 200, body: { items: [], totalItems: 0, totalPages: 0, currentPage: 0, limit: 12 } };
+  const nbu = {
+    status: 200,
+    body: [
+      { cc: "USD", rate: 40, exchangedate: "07.12.2026" },
+      { cc: "EUR", rate: 50, exchangedate: "07.12.2026" },
+    ],
+  };
+
+  it("keeps the price, rating and amenity groups collapsed until a filter in them is set", async () => {
+    mockApi({ "GET /v1/api/session": { status: 401 }, "GET /api-docs/openapi": spec, "GET /v1/api/hotels": emptyPage });
+    renderAt("/?minRating=4");
+    await screen.findByText("Знайдено готелів: 0");
+
+    const group = (title: string) => screen.getByText(title).closest("details")!;
+    expect(group("Ціна за ніч")).not.toHaveAttribute("open");
+    expect(group("Рейтинг")).toHaveAttribute("open");
+    expect(group("Зручності")).not.toHaveAttribute("open");
+
+    await userEvent.setup().click(screen.getByText("Ціна за ніч"));
+    expect(group("Ціна за ніч")).toHaveAttribute("open");
+  });
+
+  it("converts a price typed in USD to UAH with the NBU rate before searching", async () => {
+    const calls = mockApi({
+      "GET /v1/api/session": { status: 401 },
+      "GET /api-docs/openapi": spec,
+      "GET /v1/api/hotels": { status: 200, body: { items: [hotel], totalItems: 1, totalPages: 1, currentPage: 0, limit: 12 } },
+      "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": nbu,
+    });
+    renderAt("/?minPrice=10&maxPrice=20&currency=USD");
+
+    expect(await screen.findByText("145.00 UAH / ніч (≈ 3.63 USD)")).toBeInTheDocument();
+    const search = calls.find((c) => c.url.startsWith("/v1/api/hotels"))!;
+    expect(search.url).toContain("minPrice=400");
+    expect(search.url).toContain("maxPrice=800");
+    expect(search.url).not.toContain("currency");
+    expect(screen.getByText(/курс НБУ на 07\.12\.2026: 1 USD = 40 UAH/)).toBeInTheDocument();
+  });
+
+  it("explains when the NBU rate cannot be loaded", async () => {
+    mockApi({
+      "GET /v1/api/session": { status: 401 },
+      "GET /api-docs/openapi": spec,
+      "GET /v1/api/hotels": emptyPage,
+      "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": { status: 503 },
+    });
+    renderAt("/?minPrice=10&currency=EUR");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося отримати курс НБУ");
+  });
+
+  it("searches in UAH without asking the NBU", async () => {
+    const calls = mockApi({ "GET /v1/api/session": { status: 401 }, "GET /api-docs/openapi": spec, "GET /v1/api/hotels": emptyPage });
+    renderAt("/?minPrice=100");
+    await screen.findByText("Знайдено готелів: 0");
+
+    expect(calls.find((c) => c.url.startsWith("/v1/api/hotels"))!.url).toContain("minPrice=100");
+    expect(calls.some((c) => c.url.includes("bank.gov.ua"))).toBe(false);
   });
 });
 
