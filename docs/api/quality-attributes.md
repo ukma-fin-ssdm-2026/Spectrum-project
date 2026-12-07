@@ -8,7 +8,7 @@ which the target counts as failed. Targets follow the non-functional requirement
 
 ## Performance
 
-- Target: 95th percentile response time of `GET /v1/hotels` ≤ 2 s with 20 concurrent users
+- Target: 95th percentile response time of `GET /v1/api/hotels` ≤ 2 s with 20 concurrent users
   (PERF-001)
 - Failure condition: p95 > 2 s in a 5-minute load test run
 - Implementation:
@@ -25,8 +25,12 @@ which the target counts as failed. Targets follow the non-functional requirement
 - Implementation:
     - Bean Validation on every request body and query parameter
     - One error structure without internal details
-    - Authentication with JWT and permission checks returning `403` (planned, SEC-001,
-      SEC-003)
+    - Authentication with a JWT in an `HttpOnly` cookie, verified on every request
+      (`JwtVerificationProducer`); unauthenticated requests to protected endpoints get `401`
+    - Role checks with `@RolesAllowed`: creating a hotel needs `WORKER` or `ADMIN`, room
+      changes need `WORKER`, worker invitations need `ADMIN`; other roles get `403` (SEC-003)
+    - Per-hotel worker permissions (`PermissionGrant`) and access to own bookings (SEC-001)
+      are planned
 - Measurement: automated tests that send a fixed set of invalid requests to every endpoint
 
 ## Reliability
@@ -37,7 +41,9 @@ which the target counts as failed. Targets follow the non-functional requirement
 - Implementation:
     - Database constraint on overlapping bookings (planned together with the booking
       endpoints)
-    - No unhandled exceptions: validation errors are mapped to `400`
+    - No unhandled exceptions: validation errors are mapped to `400`, invalid pages to `400`,
+      database timeouts and lost connections to `503` with `Retry-After` (PR #112)
+    - Query and transaction timeouts (5 s) with retries and backoff on timeouts
 - Measurement: concurrency integration test with 100 parallel requests
 
 ## Maintainability

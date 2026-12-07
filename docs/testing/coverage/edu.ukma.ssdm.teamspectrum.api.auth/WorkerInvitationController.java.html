@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WorkerInvitationController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.auth</a> &gt; <span class="el_source">WorkerInvitationController.java</span></div><h1>WorkerInvitationController.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.auth;
+
+import edu.ukma.ssdm.teamspectrum.api.common.error.ValidationError;
+import edu.ukma.ssdm.teamspectrum.logic.auth.EmailAlreadyRegisteredException;
+import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.auth.WorkerInvitation;
+import edu.ukma.ssdm.teamspectrum.logic.auth.WorkerInvitationService;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+@Path(&quot;v1/api/admin/worker-invitations&quot;)
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+@Tag(name = &quot;Worker invitations&quot;, description = &quot;Administrator-managed worker onboarding&quot;)
+public class WorkerInvitationController {
+  private final WorkerInvitationService invitationService;
+
+  @Inject
+<span class="fc" id="L33">  public WorkerInvitationController(WorkerInvitationService invitationService) {</span>
+<span class="fc" id="L34">    this.invitationService = invitationService;</span>
+<span class="fc" id="L35">  }</span>
+
+  @POST
+  @RolesAllowed(Role.Values.ADMIN)
+  @Operation(summary = &quot;Create a one-time worker registration link&quot;)
+  @APIResponse(
+      responseCode = &quot;201&quot;,
+      description = &quot;Worker invitation created&quot;,
+      content = @Content(schema = @Schema(implementation = WorkerInvitationResponse.class)))
+  @APIResponse(
+      responseCode = &quot;400&quot;,
+      description = &quot;Validation failed&quot;,
+      content = @Content(schema = @Schema(implementation = ValidationError.class)))
+  @APIResponse(responseCode = &quot;401&quot;, description = &quot;Not authenticated&quot;)
+  @APIResponse(responseCode = &quot;403&quot;, description = &quot;Only administrators can invite workers&quot;)
+  @APIResponse(responseCode = &quot;409&quot;, description = &quot;Email is already registered&quot;)
+  public Response create(@Valid @NotNull CreateWorkerInvitationRequest request) {
+    try {
+<span class="fc" id="L53">      WorkerInvitation invitation = invitationService.createInvitation(request.email());</span>
+<span class="fc" id="L54">      return Response.status(Response.Status.CREATED)</span>
+<span class="fc" id="L55">          .entity(</span>
+<span class="fc" id="L56">              new WorkerInvitationResponse(invitation.registrationUrl(), invitation.expiresAt()))</span>
+<span class="fc" id="L57">          .build();</span>
+<span class="fc" id="L58">    } catch (EmailAlreadyRegisteredException e) {</span>
+<span class="fc" id="L59">      return Response.status(Response.Status.CONFLICT).build();</span>
+    }
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

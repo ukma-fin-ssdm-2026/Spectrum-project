@@ -13,7 +13,7 @@ spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomServiceImpl,0,40,0,0,0,8,
 spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomPage,0,12,0,0,0,3,0,1,0,1
 spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomMutationResult.RoomNumberConflict,0,3,0,0,0,1,0,1,0,1
 spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomSearchCriteria,2,41,1,1,0,3,1,1,0,1
-spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomRepositoryImpl,32,782,4,36,5,200,6,47,2,30
+spectrum-app,edu.ukma.ssdm.teamspectrum.logic.room,RoomRepositoryImpl,32,782,4,36,5,201,6,47,2,30
 spectrum-app,edu.ukma.ssdm.teamspectrum.api.auth,JwtVerificationProducer,0,31,0,0,0,7,0,2,0,2
 spectrum-app,edu.ukma.ssdm.teamspectrum.api.auth,IssuedToken,0,9,0,0,0,1,0,1,0,1
 spectrum-app,edu.ukma.ssdm.teamspectrum.api.auth,RegisterRequest,0,9,0,0,0,1,0,1,0,1

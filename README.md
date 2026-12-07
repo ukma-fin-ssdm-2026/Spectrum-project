@@ -145,6 +145,24 @@ cd spectrum-app
 .\mvnw quarkus:dev
 ```
 
+#### Administrator and worker accounts
+
+Registration creates `CLIENT` accounts only. To try the worker and administrator scenarios
+locally, set these variables before `quarkus:dev`; the administrator is created at startup
+if no administrator exists yet:
+
+```sh
+export BOOTSTRAP_ADMIN_ENABLED=true
+export BOOTSTRAP_ADMIN_EMAIL="admin@example.com"
+export BOOTSTRAP_ADMIN_PASSWORD="local-admin-password-123"
+```
+
+Then log in as the administrator, create an invitation with
+`POST /v1/api/admin/worker-invitations` (`{"email": "worker@example.com"}`) and open the
+returned `registrationUrl` (or send its token to `POST /v1/auth/register/worker` with a
+password) to create a worker. The link uses `WORKER_REGISTRATION_URL`
+(default `http://localhost:8080/register/worker`). See [API design](docs/api/api-design.md).
+
 ### Code Formatting
 
 The project uses [Spotless](https://github.com/diffplug/spotless/tree/main/plugin-maven)
