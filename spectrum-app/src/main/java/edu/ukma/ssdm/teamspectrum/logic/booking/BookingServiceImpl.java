@@ -3,7 +3,7 @@ package edu.ukma.ssdm.teamspectrum.logic.booking;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
-import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepositoryImpl;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -17,7 +17,7 @@ import org.jooq.DSLContext;
 public class BookingServiceImpl implements BookingService {
   private final BookingRepositoryImpl repository;
   private final HotelRepositoryImpl hotels;
-  private final RoomRepositoryImpl rooms;
+  private final RoomRepository rooms;
   private final RetryingTransactions transactions;
   private final Clock clock;
 
@@ -28,7 +28,7 @@ public class BookingServiceImpl implements BookingService {
   public BookingServiceImpl(
       BookingRepositoryImpl repository,
       HotelRepositoryImpl hotels,
-      RoomRepositoryImpl rooms,
+      RoomRepository rooms,
       RetryingTransactions transactions,
       Clock clock) {
     this.repository = repository;

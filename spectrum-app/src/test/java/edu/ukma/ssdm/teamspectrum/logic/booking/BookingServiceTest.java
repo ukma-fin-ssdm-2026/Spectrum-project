@@ -20,7 +20,7 @@ import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettingsResult
 import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettingsService;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomMutationResult;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
-import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepositoryImpl;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomService;
 import edu.ukma.ssdm.teamspectrum.logic.room.UpdateRoomCommand;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -63,8 +63,8 @@ class BookingServiceTest {
   @Inject DataSource dataSource;
   @Inject BookingService expiration;
   @Inject HotelRepositoryImpl hotelRepository;
-  @Inject RoomRepositoryImpl roomRepository;
-  @Inject RoomRepository rooms;
+  @Inject RoomRepository roomRepository;
+  @Inject RoomService rooms;
   @InjectMock Clock clock;
   private final AtomicReference<Instant> time = new AtomicReference<>(NOW);
   private UUID hotelId, roomId, clientId;
@@ -424,7 +424,7 @@ class BookingServiceTest {
                             null,
                             edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus.INACTIVE,
                             null)));
-        awaitWaitingQuery("rooms");
+        awaitWaitingQuery("hotels");
         release.countDown();
         success(creation.get(15, TimeUnit.SECONDS));
         assertInstanceOf(

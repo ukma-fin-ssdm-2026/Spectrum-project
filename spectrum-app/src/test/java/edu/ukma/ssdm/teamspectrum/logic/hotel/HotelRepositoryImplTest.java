@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.repository.RepositoryTestProfile;
 import edu.ukma.ssdm.teamspectrum.logic.room.CreateRoomCommand;
-import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomService;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomType;
 import io.quarkus.test.junit.QuarkusTest;
@@ -37,7 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @Tag("integration")
 class HotelRepositoryImplTest {
   @Inject HotelRepository repository;
-  @Inject RoomRepository roomRepository;
+  @Inject RoomService roomService;
   @Inject DSLContext dsl;
 
   @BeforeEach
@@ -230,13 +230,13 @@ class HotelRepositoryImplTest {
   }
 
   private void addRoom(HotelRecord hotel, String roomNumber, Set<String> amenities) {
-    roomRepository.create(
+    roomService.create(
         hotel.id(),
         new CreateRoomCommand(
             UUID.randomUUID(),
             roomNumber,
             RoomType.DOUBLE,
-            Money.of(100, "USD"),
+            Money.of(hotel.pricePerNight(), "USD"),
             RoomStatus.ACTIVE,
             amenities));
   }

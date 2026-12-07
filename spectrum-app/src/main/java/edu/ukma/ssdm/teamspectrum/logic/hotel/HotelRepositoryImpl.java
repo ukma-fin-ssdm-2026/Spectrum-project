@@ -16,6 +16,7 @@ import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import io.smallrye.faulttolerance.api.RetryWhen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -131,6 +132,25 @@ public class HotelRepositoryImpl implements HotelRepository {
         .where(DSL.lower(HOTELS.NAME).eq(name.trim().toLowerCase()))
         .queryTimeout(config.queryTimeoutSeconds())
         .fetchOptional(record -> toHotel(record, fetchAmenities(record.getId())));
+  }
+
+  public boolean lockHotelForRoomMutation(DSLContext tx, UUID hotelId) {
+    return tx.select(HOTELS.ID)
+        .from(HOTELS)
+        .where(HOTELS.ID.eq(hotelId))
+        .forNoKeyUpdate()
+        .queryTimeout(config.queryTimeoutSeconds())
+        .fetchOptional()
+        .isPresent();
+  }
+
+  public void lowerHotelPrice(DSLContext tx, UUID hotelId, BigDecimal roomPrice) {
+    tx.update(HOTELS)
+        .set(HOTELS.PRICE_PER_NIGHT, roomPrice)
+        .where(HOTELS.ID.eq(hotelId))
+        .and(HOTELS.PRICE_PER_NIGHT.isNull().or(HOTELS.PRICE_PER_NIGHT.gt(roomPrice)))
+        .queryTimeout(config.queryTimeoutSeconds())
+        .execute();
   }
 
   /** Lock booking settings while a booking transaction checks and changes inventory. */

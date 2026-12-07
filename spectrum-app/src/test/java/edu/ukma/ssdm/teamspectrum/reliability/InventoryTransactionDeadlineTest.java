@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
 import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryTransactionExecutor;
 import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryTransactionInvocation;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Test;
 class InventoryTransactionDeadlineTest {
   @Inject RetryingTransactions transactions;
   @Inject InventoryTransactionExecutor executor;
+  @Inject BookingConfig bookingConfig;
   @InjectMock DSLContext dsl;
 
   public static class Profile extends BaseTestProfile {
@@ -57,13 +59,16 @@ class InventoryTransactionDeadlineTest {
   @Test
   void refusesToStartSqlForAnExpiredInvocation() {
     var invocation = new InventoryTransactionInvocation<>(tx -> "unused", System.nanoTime() - 1);
-    var failure = assertThrows(RuntimeException.class, () -> executor.execute(invocation));
+    var failure =
+        assertThrows(
+            RuntimeException.class,
+            () -> executor.execute(invocation, bookingConfig.lockTimeout()));
     assertEquals("InventoryDeadlineExceededException", failure.getClass().getSimpleName());
     verifyNoInteractions(dsl);
   }
 
   @Test
-  void maximumDurationMayFinishOneBackoffLateButNeverStartsAnotherTransaction() {
+  void capsBackoffAtTheDeadlineAndNeverStartsAnotherTransaction() {
     when(dsl.transactionResult(
             org.mockito.ArgumentMatchers.<TransactionalCallable<String>>any(),
             eq(Isolation.REPEATABLE_READ)))
@@ -76,9 +81,8 @@ class InventoryTransactionDeadlineTest {
     long started = System.nanoTime();
     assertEquals("busy", transactions.execute(tx -> "success", () -> "busy"));
     long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-    assertTrue(elapsedMillis >= 250, "The configured backoff may run beyond the retry budget");
-    // Allow scheduling overhead while bounding the expected one-backoff overshoot.
-    assertTrue(elapsedMillis < 250 + 200 + 2000, "Unexpected delay: " + elapsedMillis);
+    assertTrue(elapsedMillis >= 250, "Backoff should use the remaining retry budget");
+    assertTrue(elapsedMillis < 250 + 2000, "Unexpected delay: " + elapsedMillis);
     verify(dsl)
         .transactionResult(
             org.mockito.ArgumentMatchers.<TransactionalCallable<String>>any(),
@@ -86,7 +90,7 @@ class InventoryTransactionDeadlineTest {
   }
 
   @Test
-  void translatesAnInterruptionDuringInterceptedBackoffAndPreservesTheFlag() throws Exception {
+  void translatesAnInterruptionDuringBackoffAndPreservesTheFlag() throws Exception {
     var attempted = new CountDownLatch(1);
     when(dsl.transactionResult(
             org.mockito.ArgumentMatchers.<TransactionalCallable<String>>any(),

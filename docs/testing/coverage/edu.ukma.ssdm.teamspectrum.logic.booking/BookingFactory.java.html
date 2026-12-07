@@ -31,7 +31,7 @@ public final class BookingFactory {
       Instant now) {
 <span class="fc" id="L32">    ZoneId zone = ZoneId.of(inventory.timeZone());</span>
 <span class="fc" id="L33">    Instant checkIn = command.checkIn().atTime(inventory.checkInTime()).atZone(zone).toInstant();</span>
-<span class="fc bfc" id="L34" title="All 4 branches covered.">    if (!inventory.active() || !now.isBefore(checkIn)) return Optional.empty();</span>
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">    if (!inventory.active() || !now.isBefore(checkIn)) return Optional.empty();</span>
     Instant cutoff =
 <span class="fc bfc" id="L36" title="All 2 branches covered.">        Duration.ofSeconds(inventory.expirationSeconds()).compareTo(Duration.between(now, checkIn))</span>
 <span class="fc" id="L37">                &lt; 0</span>

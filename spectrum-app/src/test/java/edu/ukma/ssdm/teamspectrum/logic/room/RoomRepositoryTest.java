@@ -6,6 +6,8 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
@@ -54,7 +56,7 @@ class RoomRepositoryTest {
   private static final int FIRST_ROOM_PER_PAGE = 1;
   private static final int PAGE_SIZE = 10;
 
-  @Inject RoomRepository repository;
+  @Inject RoomService service;
   @Inject HotelRepository hotelRepository;
   @Inject DSLContext dsl;
 
@@ -74,22 +76,51 @@ class RoomRepositoryTest {
         room(ROOM_NUMBER_101, RoomType.DOUBLE, PRICE_125_50, RoomStatus.ACTIVE, WIFI_AMENITY);
     hotelRepository.add(hotel);
 
-    var result = repository.create(hotel.id(), request);
+    var result = service.create(hotel.id(), request);
 
     assertEquals(
         new RoomMutationResult.Success(expectedRoom(hotel.id(), request, WIFI_AMENITY)), result);
   }
 
   @Test
+  void roomMutationsSetAndOnlyLowerHotelPrice() {
+    var hotel = hotel(null);
+    hotelRepository.add(hotel);
+    assertNull(hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var firstRoom =
+        room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_150, RoomStatus.ACTIVE, NO_AMENITIES);
+    assertInstanceOf(RoomMutationResult.Success.class, service.create(hotel.id(), firstRoom));
+    assertEquals(PRICE_150, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var cheaperRoom =
+        room(ROOM_NUMBER_102, RoomType.SINGLE, PRICE_125, RoomStatus.ACTIVE, NO_AMENITIES);
+    assertInstanceOf(RoomMutationResult.Success.class, service.create(hotel.id(), cheaperRoom));
+    assertEquals(PRICE_125, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var lowerPrice = new UpdateRoomCommand(null, null, Money.of(PRICE_100, "USD"), null, null);
+    assertInstanceOf(
+        RoomMutationResult.Success.class,
+        service.update(hotel.id(), cheaperRoom.roomId(), lowerPrice));
+    assertEquals(PRICE_100, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var higherPrice = new UpdateRoomCommand(null, null, Money.of(PRICE_200, "USD"), null, null);
+    assertInstanceOf(
+        RoomMutationResult.Success.class,
+        service.update(hotel.id(), cheaperRoom.roomId(), higherPrice));
+    assertEquals(PRICE_100, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+  }
+
+  @Test
   void createReturnsRoomNumberConflictWhenNumberAlreadyExistsForHotel() {
     var hotel = hotel();
     hotelRepository.add(hotel);
-    repository.create(
+    service.create(
         hotel.id(),
         room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_100, RoomStatus.ACTIVE, NO_AMENITIES));
 
     var result =
-        repository.create(
+        service.create(
             hotel.id(),
             room(ROOM_NUMBER_101, RoomType.DOUBLE, PRICE_150, RoomStatus.INACTIVE, NO_AMENITIES));
 
@@ -101,7 +132,7 @@ class RoomRepositoryTest {
     var request =
         room(ROOM_NUMBER_101, RoomType.DOUBLE, PRICE_125_50, RoomStatus.ACTIVE, NO_AMENITIES);
 
-    assertEquals(new RoomMutationResult.NotFound(), repository.create(UUID.randomUUID(), request));
+    assertEquals(new RoomMutationResult.NotFound(), service.create(UUID.randomUUID(), request));
   }
 
   @Test
@@ -110,7 +141,7 @@ class RoomRepositoryTest {
     hotelRepository.add(hotel);
     var original =
         room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_100, RoomStatus.ACTIVE, WIFI_AMENITY);
-    repository.create(hotel.id(), original);
+    service.create(hotel.id(), original);
     var update =
         new UpdateRoomCommand(
             ROOM_NUMBER_102,
@@ -119,7 +150,7 @@ class RoomRepositoryTest {
             RoomStatus.INACTIVE,
             POOL_AND_SAUNA_AMENITIES);
 
-    var result = repository.update(hotel.id(), original.roomId(), update);
+    var result = service.update(hotel.id(), original.roomId(), update);
 
     var expected =
         new RoomRecord(
@@ -139,7 +170,7 @@ class RoomRepositoryTest {
     hotelRepository.add(hotel);
 
     var result =
-        repository.update(
+        service.update(
             hotel.id(),
             UUID.randomUUID(),
             new UpdateRoomCommand(ROOM_NUMBER_101, null, null, null, null));
@@ -150,7 +181,7 @@ class RoomRepositoryTest {
   @Test
   void updateReturnsNotFoundWhenHotelDoesNotExist() {
     var result =
-        repository.update(
+        service.update(
             UUID.randomUUID(),
             UUID.randomUUID(),
             new UpdateRoomCommand(ROOM_NUMBER_101, null, null, null, null));
@@ -164,11 +195,11 @@ class RoomRepositoryTest {
     hotelRepository.add(hotel);
     var first = room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_100, RoomStatus.ACTIVE, NO_AMENITIES);
     var second = room(ROOM_NUMBER_102, RoomType.DOUBLE, PRICE_150, RoomStatus.ACTIVE, NO_AMENITIES);
-    repository.create(hotel.id(), first);
-    repository.create(hotel.id(), second);
+    service.create(hotel.id(), first);
+    service.create(hotel.id(), second);
 
     var result =
-        repository.update(
+        service.update(
             hotel.id(),
             second.roomId(),
             new UpdateRoomCommand(ROOM_NUMBER_101, null, null, null, null));
@@ -196,9 +227,9 @@ class RoomRepositoryTest {
             WIFI_AND_POOL_AMENITIES);
     var excluded =
         room("103", RoomType.SINGLE, PRICE_125, RoomStatus.ACTIVE, WIFI_AND_POOL_AMENITIES);
-    repository.create(hotel.id(), first);
-    repository.create(hotel.id(), second);
-    repository.create(hotel.id(), excluded);
+    service.create(hotel.id(), first);
+    service.create(hotel.id(), second);
+    service.create(hotel.id(), excluded);
     var criteria =
         new RoomSearchCriteria(
             RoomType.DOUBLE,
@@ -213,7 +244,7 @@ class RoomRepositoryTest {
             FIRST_PAGE,
             FIRST_ROOM_PER_PAGE);
 
-    var result = repository.findPage(hotel.id(), criteria, FIRST_PAGE, FIRST_ROOM_PER_PAGE);
+    var result = service.findPage(hotel.id(), criteria);
 
     assertEquals(
         new RoomPage(List.of(expectedRoom(hotel.id(), first, WIFI_AND_POOL_AMENITIES)), 2), result);
@@ -225,7 +256,7 @@ class RoomRepositoryTest {
       RoomSortBy sortBy, SortOrder order, List<String> expectedRoomNumbers) {
     var hotel = hotel();
     hotelRepository.add(hotel);
-    repository.create(
+    service.create(
         hotel.id(),
         room(
             ROOM_NUMBER_201,
@@ -233,14 +264,14 @@ class RoomRepositoryTest {
             BigDecimal.valueOf(300),
             RoomStatus.ACTIVE,
             NO_AMENITIES));
-    repository.create(
+    service.create(
         hotel.id(),
         room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_100, RoomStatus.ACTIVE, NO_AMENITIES));
-    repository.create(
+    service.create(
         hotel.id(),
         room(ROOM_NUMBER_301, RoomType.SUITE, PRICE_200, RoomStatus.ACTIVE, NO_AMENITIES));
 
-    var result = repository.findPage(hotel.id(), criteria(sortBy, order), FIRST_PAGE, PAGE_SIZE);
+    var result = service.findPage(hotel.id(), criteria(sortBy, order));
 
     assertEquals(expectedRoomNumbers, result.items().stream().map(RoomRecord::roomNumber).toList());
   }
@@ -270,7 +301,7 @@ class RoomRepositoryTest {
     var hotel = hotel();
     hotelRepository.add(hotel);
 
-    var result = repository.findPage(hotel.id(), criteria(), FIRST_PAGE, PAGE_SIZE);
+    var result = service.findPage(hotel.id(), criteria());
 
     assertEquals(new RoomPage(List.of(), 0), result);
   }
@@ -281,25 +312,29 @@ class RoomRepositoryTest {
     hotelRepository.add(hotel);
     var request =
         room(ROOM_NUMBER_101, RoomType.DOUBLE, PRICE_125_50, RoomStatus.ACTIVE, WIFI_AMENITY);
-    repository.create(hotel.id(), request);
+    service.create(hotel.id(), request);
 
     assertEquals(
         Optional.of(expectedRoom(hotel.id(), request, WIFI_AMENITY)),
-        repository.findById(hotel.id(), request.roomId()));
+        service.findById(hotel.id(), request.roomId()));
   }
 
   @Test
   void findByIdReturnsEmptyWhenRoomDoesNotExist() {
-    assertTrue(repository.findById(UUID.randomUUID(), UUID.randomUUID()).isEmpty());
+    assertTrue(service.findById(UUID.randomUUID(), UUID.randomUUID()).isEmpty());
   }
 
   private HotelRecord hotel() {
+    return hotel(PRICE_100);
+  }
+
+  private HotelRecord hotel(BigDecimal pricePerNight) {
     return new HotelRecord(
         UUID.randomUUID(),
         "Hotel " + UUID.randomUUID(),
         new HotelAddress("Kyiv", "Podil", "Main Street", 1),
         null,
-        PRICE_100,
+        pricePerNight,
         4.5,
         NO_AMENITIES);
   }

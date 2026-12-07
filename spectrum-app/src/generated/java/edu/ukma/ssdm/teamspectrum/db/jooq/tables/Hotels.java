@@ -100,7 +100,7 @@ public class Hotels extends TableImpl<HotelsRecord> {
     /**
      * The column <code>public.hotels.price_per_night</code>.
      */
-    public final TableField<HotelsRecord, BigDecimal> PRICE_PER_NIGHT = createField(DSL.name("price_per_night"), SQLDataType.NUMERIC.nullable(false), this, "");
+    public final TableField<HotelsRecord, BigDecimal> PRICE_PER_NIGHT = createField(DSL.name("price_per_night"), SQLDataType.NUMERIC, this, "");
 
     /**
      * The column <code>public.hotels.rating</code>.

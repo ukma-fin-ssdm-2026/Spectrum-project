@@ -1,42 +1,31 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.booking;
 
-import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
+import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import io.smallrye.faulttolerance.api.RetryWhen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jooq.DSLContext;
 import org.jooq.Isolation;
 import org.jooq.impl.DSL;
 
-/** CDI retry boundary: each invocation makes exactly one complete transaction attempt. */
+/** Runs one transaction attempt with timeouts capped by the operation deadline. */
 @ApplicationScoped
 public class InventoryTransactionExecutor {
   private final DSLContext dsl;
   private final DbConfig dbConfig;
-  private final BookingConfig bookingConfig;
 
   @Inject
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP2",
       justification = "CDI injects shared infrastructure and immutable application configuration")
-  public InventoryTransactionExecutor(
-      DSLContext dsl, DbConfig dbConfig, BookingConfig bookingConfig) {
+  public InventoryTransactionExecutor(DSLContext dsl, DbConfig dbConfig) {
     this.dsl = dsl;
     this.dbConfig = dbConfig;
-    this.bookingConfig = bookingConfig;
   }
 
-  @Retry
-  @ExponentialBackoff
-  @RetryWhen(exception = InventoryRetryPredicate.class)
-  public <T> T execute(InventoryTransactionInvocation<T> invocation) throws InterruptedException {
-    // SmallRye 6.11 checks maxDuration before and after backoff, but does not clamp the sleep.
-    // The explicit deadline prevents a new SQL attempt after the inventory budget expires.
+  public <T> T execute(InventoryTransactionInvocation<T> invocation, PositiveDuration lockTimeout) {
     invocation.remainingMillis();
     return dsl.transactionResult(
         configuration -> {
@@ -44,24 +33,21 @@ public class InventoryTransactionExecutor {
           tx.setLocal(
                   "transaction_timeout",
                   DSL.inline(
-                      Math.clamp(
+                      Math.min(
                           dbConfig.transactionTimeout().value().toMillis(),
-                          1L,
                           invocation.remainingMillis())))
               .execute();
           tx.setLocal(
                   "lock_timeout",
                   DSL.inline(
-                      Math.min(
-                          invocation.remainingMillis(),
-                          bookingConfig.lockTimeout().value().toMillis())))
+                      Math.min(lockTimeout.value().toMillis(), invocation.remainingMillis())))
               .execute();
           tx.setLocal(
                   "statement_timeout",
                   DSL.inline(
                       Math.min(
-                          invocation.remainingMillis(),
-                          dbConfig.queryTimeout().value().toMillis())))
+                          dbConfig.queryTimeout().value().toMillis(),
+                          invocation.remainingMillis())))
               .execute();
           invocation.remainingMillis();
           return invocation.operation().apply(tx);

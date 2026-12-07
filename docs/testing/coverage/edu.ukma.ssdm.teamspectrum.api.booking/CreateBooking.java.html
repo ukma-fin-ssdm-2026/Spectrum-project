@@ -5,8 +5,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
-@Schema(description = &quot;Room and stay dates for a new booking&quot;)
+@Schema(description = &quot;Hotel, room and stay dates for a new booking&quot;)
 <span class="fc" id="L9">public record CreateBooking(</span>
+    @Schema(required = true) UUID hotelId,
     @Schema(required = true) UUID roomId,
     @Schema(required = true) LocalDate checkIn,
     @Schema(required = true) LocalDate checkOut) {}

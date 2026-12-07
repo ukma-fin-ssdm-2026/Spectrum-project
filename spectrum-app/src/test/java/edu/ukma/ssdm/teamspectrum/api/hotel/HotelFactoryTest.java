@@ -3,6 +3,7 @@ package edu.ukma.ssdm.teamspectrum.api.hotel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,7 +40,8 @@ class HotelFactoryTest {
     assertNotNull(mapped.id());
     assertEquals("Grand Budapest", mapped.name());
     assertEquals(logicAddress, mapped.address());
-    assertEquals(BigDecimal.ZERO, mapped.pricePerNight());
+    assertNull(mapped.pricePerNight());
+    assertEquals(BigDecimal.ZERO, hotelFactory.create(mapped).pricePerNight());
     assertEquals(0, mapped.rating());
     assertEquals(Set.of(), mapped.amenities());
     verify(addressFactory).create(apiAddress);

@@ -15,25 +15,27 @@ import java.util.List;
 <span class="fc" id="L15">    var issues = new ArrayList&lt;FieldIssue&gt;();</span>
 <span class="fc bfc" id="L16" title="All 2 branches covered.">    if (request == null)</span>
 <span class="fc" id="L17">      return new ParseResult.Invalid&lt;&gt;(List.of(new FieldIssue(&quot;request&quot;, &quot;must not be null&quot;)));</span>
-<span class="fc bfc" id="L18" title="All 2 branches covered.">    if (request.roomId() == null) issues.add(new FieldIssue(&quot;roomId&quot;, &quot;must not be null&quot;));</span>
-<span class="fc bfc" id="L19" title="All 2 branches covered.">    if (request.checkIn() == null) issues.add(new FieldIssue(&quot;checkIn&quot;, &quot;must not be null&quot;));</span>
-<span class="fc bfc" id="L20" title="All 2 branches covered.">    if (request.checkOut() == null) issues.add(new FieldIssue(&quot;checkOut&quot;, &quot;must not be null&quot;));</span>
-<span class="fc bfc" id="L21" title="All 2 branches covered.">    if (request.checkIn() != null</span>
-<span class="pc bpc" id="L22" title="1 of 2 branches missed.">        &amp;&amp; request.checkOut() != null</span>
-<span class="fc bfc" id="L23" title="All 2 branches covered.">        &amp;&amp; !request.checkOut().isAfter(request.checkIn())) {</span>
-<span class="fc" id="L24">      issues.add(new FieldIssue(&quot;checkOut&quot;, &quot;must be after checkIn&quot;));</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">    if (request.hotelId() == null) issues.add(new FieldIssue(&quot;hotelId&quot;, &quot;must not be null&quot;));</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">    if (request.roomId() == null) issues.add(new FieldIssue(&quot;roomId&quot;, &quot;must not be null&quot;));</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">    if (request.checkIn() == null) issues.add(new FieldIssue(&quot;checkIn&quot;, &quot;must not be null&quot;));</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">    if (request.checkOut() == null) issues.add(new FieldIssue(&quot;checkOut&quot;, &quot;must not be null&quot;));</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">    if (request.checkIn() != null</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">        &amp;&amp; request.checkOut() != null</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        &amp;&amp; !request.checkOut().isAfter(request.checkIn())) {</span>
+<span class="fc" id="L25">      issues.add(new FieldIssue(&quot;checkOut&quot;, &quot;must be after checkIn&quot;));</span>
     }
-<span class="fc bfc" id="L26" title="All 2 branches covered.">    if (!issues.isEmpty()) return new ParseResult.Invalid&lt;&gt;(issues);</span>
-<span class="fc" id="L27">    return new ParseResult.Valid&lt;&gt;(</span>
-<span class="fc" id="L28">        new CreateBookingCommand(request.roomId(), request.checkIn(), request.checkOut()));</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">    if (!issues.isEmpty()) return new ParseResult.Invalid&lt;&gt;(issues);</span>
+<span class="fc" id="L28">    return new ParseResult.Valid&lt;&gt;(</span>
+        new CreateBookingCommand(
+<span class="fc" id="L30">            request.hotelId(), request.roomId(), request.checkIn(), request.checkOut()));</span>
   }
 
   public ParseResult&lt;CancelBookingCommand&gt; cancel(CancelBooking request) {
-<span class="fc bfc" id="L32" title="All 2 branches covered.">    String reason = request == null ? null : request.reason();</span>
-<span class="fc bfc" id="L33" title="All 4 branches covered.">    if (reason != null &amp;&amp; reason.length() &gt; 1000)</span>
-<span class="fc" id="L34">      return new ParseResult.Invalid&lt;&gt;(</span>
-<span class="fc" id="L35">          List.of(new FieldIssue(&quot;reason&quot;, &quot;size must be between 0 and 1000&quot;)));</span>
-<span class="fc" id="L36">    return new ParseResult.Valid&lt;&gt;(new CancelBookingCommand(reason));</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">    String reason = request == null ? null : request.reason();</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">    if (reason != null &amp;&amp; reason.length() &gt; 1000)</span>
+<span class="fc" id="L36">      return new ParseResult.Invalid&lt;&gt;(</span>
+<span class="fc" id="L37">          List.of(new FieldIssue(&quot;reason&quot;, &quot;size must be between 0 and 1000&quot;)));</span>
+<span class="fc" id="L38">    return new ParseResult.Valid&lt;&gt;(new CancelBookingCommand(reason));</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

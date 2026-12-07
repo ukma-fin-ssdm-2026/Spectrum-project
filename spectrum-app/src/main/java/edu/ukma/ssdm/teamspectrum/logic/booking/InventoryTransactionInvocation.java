@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.jooq.DSLContext;
 
-/** One immutable operation and monotonic deadline, reused by every intercepted attempt. */
+/** One immutable operation and monotonic deadline, reused by every attempt. */
 public record InventoryTransactionInvocation<T>(Function<DSLContext, T> operation, long deadline) {
   public InventoryTransactionInvocation {
     Objects.requireNonNull(operation, "Inventory operation must not be null");
@@ -16,8 +16,8 @@ public record InventoryTransactionInvocation<T>(Function<DSLContext, T> operatio
     if (Thread.currentThread().isInterrupted()) {
       throw new InventoryDeadlineExceededException();
     }
-    long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
-    if (remaining < 1) throw new InventoryDeadlineExceededException();
-    return remaining;
+    long remaining = deadline - System.nanoTime();
+    if (remaining <= 0) throw new InventoryDeadlineExceededException();
+    return Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining));
   }
 }

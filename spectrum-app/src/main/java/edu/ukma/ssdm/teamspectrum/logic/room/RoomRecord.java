@@ -20,4 +20,8 @@ public record RoomRecord(
   public RoomRecord {
     amenities = amenities == null ? Set.of() : Set.copyOf(amenities);
   }
+
+  RoomRecord withAmenities(Set<String> names) {
+    return new RoomRecord(id, hotelId, roomNumber, roomType, pricePerNight, roomStatus, names);
+  }
 }

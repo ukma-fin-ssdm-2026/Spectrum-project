@@ -36,7 +36,7 @@ class RoomAvailabilityAcceptanceTest {
   private static final Instant NOW = Instant.parse("2030-06-01T12:00:00Z");
   private static final LocalDate IN = LocalDate.of(2030, 6, 10);
   private static final LocalDate OUT = IN.plusDays(3);
-  @Inject RoomRepository rooms;
+  @Inject RoomService rooms;
   @Inject HotelRepository hotels;
   @Inject DSLContext dsl;
   @Inject Validator validator;
@@ -123,14 +123,14 @@ class RoomAvailabilityAcceptanceTest {
     booking(approved, IN.minusDays(1), IN.plusDays(1), BookingStatus.APPROVED, null);
     booking(cancelled, IN, OUT, BookingStatus.CANCELLED, null);
 
-    var page = rooms.findPage(hotelId, criteria(null, Set.of()), 0, 1);
+    var page = rooms.findPage(hotelId, criteria(null, Set.of(), 1));
 
     assertEquals(3, page.totalItems());
     assertEquals(1, page.items().size());
     assertEquals(
         Map.of(RoomType.SINGLE, 1L, RoomType.DOUBLE, 1L, RoomType.SUITE, 1L),
         page.availableCountsByType());
-    assertEquals(6, rooms.findPage(hotelId, undated(), 0, 10).totalItems());
+    assertEquals(6, rooms.findPage(hotelId, undated()).totalItems());
   }
 
   @Test
@@ -214,7 +214,7 @@ class RoomAvailabilityAcceptanceTest {
     booking(room, IN, OUT, BookingStatus.PENDING, NOW.plusSeconds(1));
     when(clock.instant()).thenReturn(NOW, NOW.plusSeconds(2));
     clearInvocations(clock);
-    var page = rooms.findPage(hotelId, criteria(null, Set.of()), 0, 10);
+    var page = rooms.findPage(hotelId, criteria(null, Set.of(), 10));
     assertEquals(0, page.totalItems());
     assertTrue(page.items().isEmpty());
     assertEquals(0L, page.availableCountsByType().get(RoomType.SINGLE));
@@ -260,9 +260,19 @@ class RoomAvailabilityAcceptanceTest {
     dsl.insertInto(BOOKINGS).set(record).execute();
   }
 
-  private static RoomSearchCriteria criteria(RoomType type, Set<String> amenities) {
+  private static RoomSearchCriteria criteria(RoomType type, Set<String> amenities, int limit) {
     return new RoomSearchCriteria(
-        type, null, IN, OUT, null, null, amenities, RoomSortBy.ROOM_NUMBER, SortOrder.ASC, 0, 10);
+        type,
+        null,
+        IN,
+        OUT,
+        null,
+        null,
+        amenities,
+        RoomSortBy.ROOM_NUMBER,
+        SortOrder.ASC,
+        0,
+        limit);
   }
 
   private static RoomSearchCriteria undated() {

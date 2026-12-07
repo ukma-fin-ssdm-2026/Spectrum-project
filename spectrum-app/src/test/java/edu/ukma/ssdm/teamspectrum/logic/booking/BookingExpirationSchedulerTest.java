@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.RetryConfig;
+import edu.ukma.ssdm.teamspectrum.logic.common.NonNegativeDuration;
 import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import java.time.Duration;
 import org.junit.jupiter.api.Tag;
@@ -62,6 +64,11 @@ class BookingExpirationSchedulerTest {
     return new BookingConfig(
         new PositiveDuration(Duration.ofSeconds(1)),
         new PositiveDuration(Duration.ofSeconds(10)),
-        enabled);
+        enabled,
+        new RetryConfig(0, nonNegativeZero(), nonNegativeZero(), 1, nonNegativeZero()));
+  }
+
+  private static NonNegativeDuration nonNegativeZero() {
+    return new NonNegativeDuration(Duration.ZERO);
   }
 }

@@ -10,7 +10,7 @@ import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettings;
 import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettingsRepositoryImpl;
 import edu.ukma.ssdm.teamspectrum.logic.hotelsettings.HotelBookingSettingsResult;
-import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepositoryImpl;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -35,7 +35,7 @@ class BookingServiceOrchestrationTest {
     return new BookingServiceImpl(
         new BookingRepositoryImpl(),
         mock(HotelRepositoryImpl.class),
-        mock(RoomRepositoryImpl.class),
+        mock(RoomRepository.class),
         transactions,
         CLOCK);
   }

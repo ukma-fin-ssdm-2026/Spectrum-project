@@ -31,9 +31,10 @@ counts, availability and room guards, even before cleanup persists the cancellat
 ## Transaction protocol
 
 Inventory mutations use ordinary PostgreSQL REPEATABLE READ transactions and row locks.
-There is no exclusion constraint or PostgreSQL extension requirement. The lock order is
-hotel (FOR SHARE), room (FOR UPDATE), then booking. Each inventory writer increments the
-room's `booking_revision` in the same transaction before checking availability or guards.
+The lock order is hotel, room, then booking. Booking transactions take a shared hotel lock,
+and room mutations take a hotel lock that also permits price updates. Each inventory writer
+locks the room by incrementing its `booking_revision` in the same transaction before
+checking availability or guards.
 The revision write makes stale repeatable-read snapshots fail serialization instead of
 missing a previously committed booking after waiting for a room lock. Every application
 inventory write must follow this protocol; arbitrary SQL writes can bypass the invariant.
@@ -44,16 +45,14 @@ with bounded backoff and lock waits. Exhausted transient failures return 503, wh
 confirmed overlapping booking or invalid transition returns 409. No external I/O belongs
 inside the locked transaction. Different rooms can be booked independently.
 
-`RetryingTransactions` delegates a complete attempt to a separate CDI bean annotated with
-`@Retry`, `@ExponentialBackoff` and an inventory-specific retry predicate. It retries
-serialization failures, deadlocks, lock failures and database timeouts; unrelated repository
-retry policies remain unchanged. Exhaustion is translated to a sealed unavailable result
-after the retry interceptor completes. There are no application retry loops or sleeps.
+Booking and room services use separate `RetryingTransactions` instances. Each instance
+retries serialization failures, deadlocks, lock failures and database timeouts with jittered
+exponential backoff. The remaining invocation budget caps both the backoff wait and the
+timeouts for the next database attempt.
 
-One invocation deadline caps database timeouts by the remaining retry budget. No new database
-attempt starts after the deadline. SmallRye's exponential backoff can finish up to one
-configured delay plus jitter after the budget; this is not a strict HTTP response deadline.
-Booking contention and scheduler settings are injected through `AppConfig.BookingConfig`.
+Set service-specific lock timeouts and retry budgets under `app.booking` and `app.room`.
+Both services inherit backoff and retry-count defaults from `app.db.retry`. Override those
+defaults with the same settings under `app.booking.retry` or `app.room.retry`.
 
 ## Code boundaries
 

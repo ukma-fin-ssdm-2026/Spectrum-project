@@ -12,10 +12,12 @@ import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.config.AppConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.RoomConfig;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.smallrye.common.annotation.Identifier;
 import jakarta.inject.Inject;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
@@ -43,6 +45,12 @@ class InventoryTransactionRetryTest {
   @Inject RetryingTransactions transactions;
   @Inject AppConfig config;
   @Inject BookingConfig bookingConfig;
+  @Inject RoomConfig roomConfig;
+
+  @Inject
+  @Identifier("roomTransactions")
+  RetryingTransactions roomTransactions;
+
   @InjectMock DSLContext dsl;
 
   public static class Profile extends BaseTestProfile {
@@ -55,7 +63,9 @@ class InventoryTransactionRetryTest {
               "app.db.retry.delay-millis", "1",
               "app.db.retry.jitter-millis", "0",
               "app.db.retry.max-delay-millis", "4",
-              "app.booking.retry-budget", "PT1S"));
+              "app.booking.retry-budget", "PT1S",
+              "app.room.retry.max-retries", "0",
+              "app.room.retry-budget", "PT2S"));
       return overrides;
     }
   }
@@ -161,6 +171,20 @@ class InventoryTransactionRetryTest {
   void injectsTheSameValidatedBookingConfiguration() {
     assertSame(config.booking(), bookingConfig);
     assertEquals(java.time.Duration.ofSeconds(1), bookingConfig.retryBudget().value());
+  }
+
+  @Test
+  void roomTransactionsUseTheirOwnRetrySettings() {
+    assertSame(roomConfig, config.room());
+    assertEquals(java.time.Duration.ofSeconds(2), roomConfig.retryBudget().value());
+    var failure =
+        new DataAccessException("room contention", new SQLException("lock timeout", "55P03"));
+    failTransactions(failure);
+    assertEquals("busy", roomTransactions.execute(tx -> "success", () -> "busy"));
+    verify(dsl)
+        .transactionResult(
+            org.mockito.ArgumentMatchers.<TransactionalCallable<String>>any(),
+            eq(Isolation.REPEATABLE_READ));
   }
 
   private void failTransactions(RuntimeException failure) {

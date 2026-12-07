@@ -8,22 +8,46 @@ import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /** Immutable application settings, assembled once at startup. */
-public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking) {
+public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking, RoomConfig room) {
   public AppConfig {
     Objects.requireNonNull(jwt, "JWT configuration must not be null");
     Objects.requireNonNull(db, "Database configuration must not be null");
     Objects.requireNonNull(booking, "Booking configuration must not be null");
+    Objects.requireNonNull(room, "Room configuration must not be null");
   }
 
   public record BookingConfig(
-      PositiveDuration lockTimeout, PositiveDuration retryBudget, boolean expirationEnabled) {
+      PositiveDuration lockTimeout,
+      PositiveDuration retryBudget,
+      boolean expirationEnabled,
+      RetryConfig retry)
+      implements TransactionRetryConfig {
     public BookingConfig {
-      Objects.requireNonNull(lockTimeout, "Inventory lock timeout must not be null");
-      Objects.requireNonNull(retryBudget, "Inventory retry budget must not be null");
-      // Monotonic deadline arithmetic requires a representable positive nanosecond budget.
-      if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0) {
-        throw new ArithmeticException("Inventory retry budget exceeds the nanosecond range");
-      }
+      validateTransactionRetry(lockTimeout, retryBudget, retry);
+    }
+  }
+
+  public record RoomConfig(
+      PositiveDuration lockTimeout, PositiveDuration retryBudget, RetryConfig retry)
+      implements TransactionRetryConfig {
+    public RoomConfig {
+      validateTransactionRetry(lockTimeout, retryBudget, retry);
+    }
+
+    @Override
+    public boolean expirationEnabled() {
+      return false;
+    }
+  }
+
+  private static void validateTransactionRetry(
+      PositiveDuration lockTimeout, PositiveDuration retryBudget, RetryConfig retry) {
+    Objects.requireNonNull(lockTimeout, "Transaction lock timeout must not be null");
+    Objects.requireNonNull(retryBudget, "Transaction retry budget must not be null");
+    Objects.requireNonNull(retry, "Retry configuration must not be null");
+    // Monotonic deadlines require a budget representable in nanoseconds.
+    if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0) {
+      throw new ArithmeticException("Transaction retry budget exceeds the nanosecond range");
     }
   }
 

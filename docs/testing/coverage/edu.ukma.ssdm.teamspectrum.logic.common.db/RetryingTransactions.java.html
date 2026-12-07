@@ -1,49 +1,84 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RetryingTransactions.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.common.db</a> &gt; <span class="el_source">RetryingTransactions.java</span></div><h1>RetryingTransactions.java</h1><pre class="source lang-java linenums">/* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.common.db;
 
-import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
+import edu.ukma.ssdm.teamspectrum.config.TransactionRetryConfig;
 import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryRetryPredicate;
 import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryTransactionExecutor;
 import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryTransactionInvocation;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jooq.DSLContext;
 
-/** One retry boundary for a complete inventory transaction, including all locking and time samples. */
-@ApplicationScoped
+/** Retries complete transactions under a single monotonic deadline. */
 public class RetryingTransactions {
   private final InventoryTransactionExecutor executor;
-  private final BookingConfig config;
+  private final TransactionRetryConfig config;
+<span class="fc" id="L18">  private final InventoryRetryPredicate retryable = new InventoryRetryPredicate();</span>
 
-  @Inject
-<span class="fc" id="L21">  public RetryingTransactions(InventoryTransactionExecutor executor, BookingConfig config) {</span>
+  public RetryingTransactions(
+<span class="fc" id="L21">      InventoryTransactionExecutor executor, TransactionRetryConfig config) {</span>
 <span class="fc" id="L22">    this.executor = executor;</span>
 <span class="fc" id="L23">    this.config = config;</span>
 <span class="fc" id="L24">  }</span>
 
-  /** Translate temporary failures only after the separate worker's retry interceptor completes. */
   public &lt;T&gt; T execute(Function&lt;DSLContext, T&gt; operation, Supplier&lt;T&gt; onUnavailable) {
-<span class="fc" id="L28">    var invocation =</span>
-        new InventoryTransactionInvocation&lt;&gt;(
-<span class="fc" id="L30">            operation, System.nanoTime() + config.retryBudget().value().toNanos());</span>
     try {
-<span class="fc" id="L32">      return executor.execute(invocation);</span>
-<span class="nc" id="L33">    } catch (InterruptedException interrupted) {</span>
-<span class="nc" id="L34">      Thread.currentThread().interrupt();</span>
-<span class="nc" id="L35">      return onUnavailable.get();</span>
-<span class="nc" id="L36">    } catch (RuntimeException failure) {</span>
-<span class="nc bnc" id="L37" title="All 2 branches missed.">      if (InventoryRetryPredicate.interrupted(failure)) {</span>
-<span class="nc" id="L38">        Thread.currentThread().interrupt();</span>
-<span class="nc" id="L39">        return onUnavailable.get();</span>
+<span class="fc" id="L28">      return execute(operation);</span>
+<span class="fc" id="L29">    } catch (RuntimeException failure) {</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">      if (retryable.test(failure)</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">          || InventoryRetryPredicate.deadlineExceeded(failure)</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">          || InventoryRetryPredicate.interrupted(failure)) {</span>
+<span class="fc" id="L33">        return onUnavailable.get();</span>
       }
-<span class="nc bnc" id="L41" title="All 2 branches missed.">      if (InventoryRetryPredicate.deadlineExceeded(failure)</span>
-<span class="nc bnc" id="L42" title="All 2 branches missed.">          || new InventoryRetryPredicate().test(failure)) {</span>
-<span class="nc" id="L43">        return onUnavailable.get();</span>
-      }
-<span class="nc" id="L45">      throw failure;</span>
+<span class="fc" id="L35">      throw failure;</span>
     }
   }
+
+  public &lt;T&gt; T execute(Function&lt;DSLContext, T&gt; operation) {
+<span class="fc" id="L40">    long deadline = System.nanoTime() + config.retryBudget().value().toNanos();</span>
+<span class="fc" id="L41">    var invocation = new InventoryTransactionInvocation&lt;&gt;(operation, deadline);</span>
+<span class="fc" id="L42">    var policy = config.retry();</span>
+<span class="fc" id="L43">    long delay = policy.delay().value().toMillis();</span>
+<span class="fc" id="L44">    long maxDelay = policy.maxDelay().value().toMillis();</span>
+<span class="fc" id="L45">    long jitter = TimeUnit.MILLISECONDS.toNanos(policy.jitter().value().toMillis());</span>
+<span class="fc" id="L46">    for (int retries = 0; ; retries++) {</span>
+      try {
+<span class="fc" id="L48">        return executor.execute(invocation, config.lockTimeout());</span>
+<span class="fc" id="L49">      } catch (RuntimeException failure) {</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (InventoryRetryPredicate.interrupted(failure)) {</span>
+<span class="fc" id="L51">          Thread.currentThread().interrupt();</span>
+        }
+<span class="fc bfc" id="L53" title="All 4 branches covered.">        if (!retryable.test(failure) || retries == policy.maxRetries()) {</span>
+<span class="fc" id="L54">          throw failure;</span>
+        }
+<span class="fc" id="L56">        waitForRetry(deadline, delay, jitter, failure);</span>
+<span class="fc" id="L57">        int factor = policy.backoffFactor();</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        delay = delay &gt; maxDelay / factor ? maxDelay : delay * factor;</span>
+      }
+    }
+  }
+
+  private static void waitForRetry(
+      long deadline, long delay, long jitter, RuntimeException failure) {
+<span class="fc" id="L65">    long remaining = deadline - System.nanoTime();</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">    if (remaining &lt;= 0) {</span>
+<span class="nc" id="L67">      throw failure;</span>
+    }
+<span class="fc" id="L69">    long base = TimeUnit.MILLISECONDS.toNanos(delay);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">    long offset = jitter == 0 ? 0 : ThreadLocalRandom.current().nextLong(-jitter, jitter);</span>
+<span class="fc" id="L71">    long wait = base + Math.clamp(offset, -base, remaining - base);</span>
+    try {
+<span class="fc" id="L73">      TimeUnit.NANOSECONDS.sleep(wait);</span>
+<span class="fc" id="L74">    } catch (InterruptedException interrupted) {</span>
+<span class="fc" id="L75">      Thread.currentThread().interrupt();</span>
+<span class="fc" id="L76">      throw new IllegalStateException(</span>
+          &quot;Interrupted while waiting to retry a transaction&quot;, interrupted);
+<span class="fc" id="L78">    }</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">    if (deadline - System.nanoTime() &lt;= 0) {</span>
+<span class="fc" id="L80">      throw failure;</span>
+    }
+<span class="fc" id="L82">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

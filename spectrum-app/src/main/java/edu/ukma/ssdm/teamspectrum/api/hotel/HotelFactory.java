@@ -5,6 +5,7 @@ import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRecord;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -23,7 +24,7 @@ public class HotelFactory {
         request.name(),
         addressFactory.create(request.address()),
         null,
-        BigDecimal.ZERO,
+        null,
         0,
         Set.of());
   }
@@ -34,7 +35,7 @@ public class HotelFactory {
         hotel.name(),
         addressFactory.create(hotel.address()),
         hotel.pictureUrl(),
-        hotel.pricePerNight(),
+        Objects.requireNonNullElse(hotel.pricePerNight(), BigDecimal.ZERO),
         hotel.rating(),
         hotel.amenities());
   }

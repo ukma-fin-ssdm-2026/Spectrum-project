@@ -1,40 +1,172 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.room</a> &gt; <span class="el_source">RoomServiceImpl.java</span></div><h1>RoomServiceImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.room;
 
+import static java.util.Objects.requireNonNullElse;
+
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
+import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.jooq.DSLContext;
+import org.jooq.exception.DataAccessException;
 
 @ApplicationScoped
 public class RoomServiceImpl implements RoomService {
-
   private final RoomRepository repository;
+  private final HotelRepositoryImpl hotels;
+  private final RetryingTransactions transactions;
+  private final Clock clock;
 
   @Inject
-<span class="fc" id="L15">  public RoomServiceImpl(RoomRepository repository) {</span>
-<span class="fc" id="L16">    this.repository = repository;</span>
-<span class="fc" id="L17">  }</span>
+  public RoomServiceImpl(
+      RoomRepository repository,
+      HotelRepositoryImpl hotels,
+      @Identifier(&quot;roomTransactions&quot;) RetryingTransactions transactions,
+<span class="fc" id="L34">      Clock clock) {</span>
+<span class="fc" id="L35">    this.repository = repository;</span>
+<span class="fc" id="L36">    this.hotels = hotels;</span>
+<span class="fc" id="L37">    this.transactions = transactions;</span>
+<span class="fc" id="L38">    this.clock = clock;</span>
+<span class="fc" id="L39">  }</span>
 
   @Override
   public RoomMutationResult create(UUID hotelId, CreateRoomCommand request) {
-<span class="fc" id="L21">    return repository.create(hotelId, request);</span>
+<span class="fc" id="L43">    return transactions.execute(</span>
+<span class="fc" id="L44">        tx -&gt; createInTransaction(tx, hotelId, request),</span>
+        RoomMutationResult.TemporarilyUnavailable::new);
+  }
+
+  private RoomMutationResult createInTransaction(
+      DSLContext tx, UUID hotelId, CreateRoomCommand request) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">    if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {</span>
+<span class="fc" id="L51">      return new RoomMutationResult.NotFound();</span>
+    }
+<span class="fc" id="L53">    var inserted = repository.insert(tx, hotelId, request);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">    if (inserted.isEmpty()) {</span>
+<span class="fc" id="L55">      return new RoomMutationResult.RoomNumberConflict();</span>
+    }
+
+<span class="fc" id="L58">    var room = inserted.orElseThrow();</span>
+<span class="fc" id="L59">    insertAmenities(tx, room, request.amenities());</span>
+<span class="fc" id="L60">    return recordPriceAndComplete(tx, room, request.amenities());</span>
   }
 
   @Override
   public RoomMutationResult update(UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-<span class="fc" id="L26">    return repository.update(hotelId, roomId, request);</span>
+    try {
+<span class="fc" id="L66">      return transactions.execute(</span>
+<span class="fc" id="L67">          tx -&gt; updateInTransaction(tx, hotelId, roomId, request),</span>
+          RoomMutationResult.TemporarilyUnavailable::new);
+<span class="nc" id="L69">    } catch (DataAccessException failure) {</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">      if (&quot;23505&quot;.equals(failure.sqlState())) {</span>
+<span class="nc" id="L71">        return new RoomMutationResult.RoomNumberConflict();</span>
+      }
+<span class="nc" id="L73">      throw failure;</span>
+    }
+  }
+
+  private RoomMutationResult updateInTransaction(
+      DSLContext tx, UUID hotelId, UUID roomId, UpdateRoomCommand request) {
+<span class="fc bfc" id="L79" title="All 2 branches covered.">    if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {</span>
+<span class="fc" id="L80">      return new RoomMutationResult.NotFound();</span>
+    }
+<span class="fc" id="L82">    var existing = repository.lockAndAdvanceBookingRevision(tx, hotelId, roomId);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">    if (existing.isEmpty()) {</span>
+<span class="fc" id="L84">      return new RoomMutationResult.NotFound();</span>
+    }
+<span class="fc bfc" id="L86" title="All 2 branches covered.">    if (repository.hasCurrentOrFutureBooking(tx, roomId, clock.instant())) {</span>
+<span class="fc" id="L87">      return new RoomMutationResult.BookingConflict();</span>
+    }
+
+<span class="fc" id="L90">    var room = existing.orElseThrow();</span>
+<span class="fc" id="L91">    var roomNumber = requireNonNullElse(request.roomNumber(), room.roomNumber());</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">    if (repository.roomNumberInUse(tx, hotelId, roomId, roomNumber)) {</span>
+<span class="fc" id="L93">      return new RoomMutationResult.RoomNumberConflict();</span>
+    }
+<span class="fc" id="L95">    var updated =</span>
+<span class="fc" id="L96">        repository.update(</span>
+            tx,
+            new RoomRecord(
+                roomId,
+                hotelId,
+                roomNumber,
+<span class="fc" id="L102">                requireNonNullElse(request.roomType(), room.roomType()),</span>
+<span class="fc" id="L103">                requireNonNullElse(request.pricePerNight(), room.pricePerNight()),</span>
+<span class="fc" id="L104">                requireNonNullElse(request.roomStatus(), room.roomStatus()),</span>
+<span class="fc" id="L105">                Set.of()));</span>
+<span class="fc" id="L106">    var amenities = request.amenities();</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">    if (amenities == null) {</span>
+<span class="fc" id="L108">      amenities = fetchAmenities(tx, roomId);</span>
+    } else {
+<span class="fc" id="L110">      repository.deleteRoomAmenities(tx, roomId, hotelId);</span>
+<span class="fc" id="L111">      insertAmenities(tx, updated, amenities);</span>
+    }
+<span class="fc" id="L113">    return recordPriceAndComplete(tx, updated, amenities);</span>
+  }
+
+  private RoomMutationResult recordPriceAndComplete(
+      DSLContext tx, RoomRecord room, Set&lt;String&gt; amenities) {
+<span class="fc" id="L118">    hotels.lowerHotelPrice(</span>
+<span class="fc" id="L119">        tx, room.hotelId(), room.pricePerNight().getNumber().numberValueExact(BigDecimal.class));</span>
+<span class="fc" id="L120">    return new RoomMutationResult.Success(room.withAmenities(amenities));</span>
+  }
+
+  private void insertAmenities(DSLContext tx, RoomRecord room, Set&lt;String&gt; names) {
+<span class="fc bfc" id="L124" title="All 2 branches covered.">    if (!names.isEmpty()) {</span>
+<span class="fc" id="L125">      var ids = repository.upsertAmenities(tx, names);</span>
+<span class="fc" id="L126">      repository.insertRoomAmenities(tx, room.id(), room.hotelId(), ids);</span>
+    }
+<span class="fc" id="L128">  }</span>
+
+  private Set&lt;String&gt; fetchAmenities(DSLContext tx, UUID roomId) {
+<span class="fc" id="L131">    return repository.fetchAmenities(tx, List.of(roomId)).getOrDefault(roomId, Set.of());</span>
   }
 
   @Override
   public RoomPage findPage(UUID hotelId, RoomSearchCriteria criteria) {
-<span class="fc" id="L31">    int offset = Math.multiplyExact(criteria.page(), criteria.limit());</span>
-<span class="fc" id="L32">    return repository.findPage(hotelId, criteria, offset, criteria.limit());</span>
+<span class="fc" id="L136">    int offset = Math.multiplyExact(criteria.page(), criteria.limit());</span>
+<span class="fc" id="L137">    return transactions.execute(tx -&gt; findPageInTransaction(tx, hotelId, criteria, offset));</span>
+  }
+
+  private RoomPage findPageInTransaction(
+      DSLContext tx, UUID hotelId, RoomSearchCriteria criteria, int offset) {
+<span class="fc" id="L142">    var now = clock.instant();</span>
+<span class="fc" id="L143">    long count = repository.countRooms(tx, hotelId, criteria, now);</span>
+<span class="fc" id="L144">    var rooms = repository.findRooms(tx, hotelId, criteria, offset, criteria.limit(), now);</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">    if (!rooms.isEmpty()) {</span>
+<span class="fc" id="L146">      var amenities = repository.fetchAmenities(tx, rooms.stream().map(RoomRecord::id).toList());</span>
+<span class="fc" id="L147">      rooms =</span>
+<span class="fc" id="L148">          rooms.stream()</span>
+<span class="fc" id="L149">              .map(room -&gt; room.withAmenities(amenities.getOrDefault(room.id(), Set.of())))</span>
+<span class="fc" id="L150">              .toList();</span>
+    }
+<span class="fc" id="L152">    Map&lt;RoomType, Long&gt; availableCounts = null;</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">    if (criteria.checkIn() != null) {</span>
+<span class="fc" id="L154">      availableCounts = new EnumMap&lt;&gt;(RoomType.class);</span>
+<span class="fc" id="L155">      availableCounts.putAll(repository.countRoomsByType(tx, hotelId, criteria, now));</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">      for (var type : RoomType.values()) {</span>
+<span class="fc" id="L157">        availableCounts.putIfAbsent(type, 0L);</span>
+      }
+    }
+<span class="fc" id="L160">    return new RoomPage(rooms, count, availableCounts);</span>
   }
 
   @Override
   public Optional&lt;RoomRecord&gt; findById(UUID hotelId, UUID roomId) {
-<span class="fc" id="L37">    return repository.findById(hotelId, roomId);</span>
+<span class="fc" id="L165">    return transactions.execute(</span>
+        tx -&gt;
+<span class="fc" id="L167">            repository</span>
+<span class="fc" id="L168">                .findById(tx, hotelId, roomId)</span>
+<span class="fc" id="L169">                .map(room -&gt; room.withAmenities(fetchAmenities(tx, roomId))));</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

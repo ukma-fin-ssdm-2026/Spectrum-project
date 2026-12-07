@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.jooq.DSLContext;
 
-/** One immutable operation and monotonic deadline, reused by every intercepted attempt. */
+/** One immutable operation and monotonic deadline, reused by every attempt. */
 public record InventoryTransactionInvocation&lt;T&gt;(Function&lt;DSLContext, T&gt; operation, long deadline) {
 <span class="fc" id="L11">  public InventoryTransactionInvocation {</span>
 <span class="fc" id="L12">    Objects.requireNonNull(operation, &quot;Inventory operation must not be null&quot;);</span>
@@ -16,9 +16,9 @@ public record InventoryTransactionInvocation&lt;T&gt;(Function&lt;DSLContext, T&
 <span class="pc bpc" id="L16" title="1 of 2 branches missed.">    if (Thread.currentThread().isInterrupted()) {</span>
 <span class="nc" id="L17">      throw new InventoryDeadlineExceededException();</span>
     }
-<span class="fc" id="L19">    long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());</span>
-<span class="fc bfc" id="L20" title="All 2 branches covered.">    if (remaining &lt; 1) throw new InventoryDeadlineExceededException();</span>
-<span class="fc" id="L21">    return remaining;</span>
+<span class="fc" id="L19">    long remaining = deadline - System.nanoTime();</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">    if (remaining &lt;= 0) throw new InventoryDeadlineExceededException();</span>
+<span class="fc" id="L21">    return Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining));</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -4,5 +4,6 @@ package edu.ukma.ssdm.teamspectrum.logic.booking;
 import java.time.LocalDate;
 import java.util.UUID;
 
-<span class="fc" id="L7">public record CreateBookingCommand(UUID roomId, LocalDate checkIn, LocalDate checkOut) {}</span>
+<span class="fc" id="L7">public record CreateBookingCommand(</span>
+    UUID hotelId, UUID roomId, LocalDate checkIn, LocalDate checkOut) {}
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

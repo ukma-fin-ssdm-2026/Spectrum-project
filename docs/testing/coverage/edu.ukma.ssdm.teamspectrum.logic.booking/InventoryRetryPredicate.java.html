@@ -18,11 +18,11 @@ import java.util.function.Predicate;
 <span class="fc bfc" id="L18" title="All 2 branches covered.">    if (interrupted(failure)) return false;</span>
 <span class="fc" id="L19">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
 <span class="fc" id="L20">    boolean retryable = false;</span>
-<span class="pc bpc" id="L21" title="1 of 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="fc bfc" id="L21" title="All 4 branches covered.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
 <span class="fc bfc" id="L22" title="All 2 branches covered.">      if (cause instanceof InventoryDeadlineExceededException) return false;</span>
 <span class="fc bfc" id="L23" title="All 4 branches covered.">      if (cause instanceof SQLTimeoutException</span>
 <span class="fc" id="L24">          || (cause instanceof SQLException sql</span>
-<span class="pc bpc" id="L25" title="1 of 2 branches missed.">              &amp;&amp; sql.getSQLState() != null</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">              &amp;&amp; sql.getSQLState() != null</span>
 <span class="fc bfc" id="L26" title="All 2 branches covered.">              &amp;&amp; RETRYABLE_STATES.contains(sql.getSQLState()))) {</span>
 <span class="fc" id="L27">        retryable = true;</span>
       }
@@ -32,7 +32,7 @@ import java.util.function.Predicate;
 
   public static boolean interrupted(Throwable failure) {
 <span class="fc" id="L34">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
-<span class="pc bpc" id="L35" title="1 of 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
 <span class="fc bfc" id="L36" title="All 2 branches covered.">      if (cause instanceof InterruptedException) return true;</span>
     }
 <span class="fc" id="L38">    return false;</span>
@@ -40,8 +40,8 @@ import java.util.function.Predicate;
 
   public static boolean deadlineExceeded(Throwable failure) {
 <span class="fc" id="L42">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
-<span class="pc bpc" id="L43" title="1 of 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
-<span class="pc bpc" id="L44" title="1 of 2 branches missed.">      if (cause instanceof InventoryDeadlineExceededException) return true;</span>
+<span class="fc bfc" id="L43" title="All 4 branches covered.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">      if (cause instanceof InventoryDeadlineExceededException) return true;</span>
     }
 <span class="fc" id="L46">    return false;</span>
   }
