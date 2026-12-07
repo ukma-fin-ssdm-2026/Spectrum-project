@@ -138,7 +138,7 @@ class BookingServiceTest {
   }
 
   @Test
-  void exactExpirationIsEffectiveInReadsFiltersAndInventoryBeforeSweep() {
+  void exactExpirationIsEffectiveBeforeSweepWithoutWritingCancellation() {
     var original = success(create("2030-06-05", "2030-06-07"));
     time.set(original.expiresAt());
     var expired = found(bookings.findById(original.id(), actor()));
@@ -156,7 +156,20 @@ class BookingServiceTest {
                 actor(), new BookingSearchCriteria(null, null, BookingStatus.CANCELLED), 0, 10))
             .total());
     assertInstanceOf(BookingMutationResult.Conflict.class, bookings.approve(original.id()));
+    assertPendingInDatabase(original.id());
+    assertEquals(
+        expired,
+        success(
+            bookings.cancel(original.id(), actor(), new CancelBookingCommand("changed plans"))));
+    assertPendingInDatabase(original.id());
     assertInstanceOf(BookingMutationResult.Success.class, create("2030-06-05", "2030-06-07"));
+    assertPendingInDatabase(original.id());
+
+    assertEquals(1, scheduler.expireDueBookings());
+    var persisted = dsl.selectFrom(BOOKINGS).where(BOOKINGS.ID.eq(original.id())).fetchSingle();
+    assertEquals(BookingStatus.CANCELLED.name(), persisted.getStatus().name());
+    assertEquals(original.expiresAt(), persisted.getCancelledAt().toInstant());
+    assertEquals(BookingPolicy.EXPIRATION_REASON, persisted.getCancellationReason());
   }
 
   @Test
@@ -537,6 +550,13 @@ class BookingServiceTest {
 
   private BookingActor actor() {
     return new BookingActor(clientId, false);
+  }
+
+  private void assertPendingInDatabase(UUID bookingId) {
+    var persisted = dsl.selectFrom(BOOKINGS).where(BOOKINGS.ID.eq(bookingId)).fetchSingle();
+    assertEquals(BookingStatus.PENDING.name(), persisted.getStatus().name());
+    assertNull(persisted.getCancelledAt());
+    assertNull(persisted.getCancellationReason());
   }
 
   private BookingMutationResult create(String in, String out) {

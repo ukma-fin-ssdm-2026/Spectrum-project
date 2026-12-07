@@ -106,19 +106,11 @@ public class BookingRepositoryImpl {
   }
 
   public int expireDueBookings(DSLContext tx, Instant now) {
-    return expire(tx, BookingAvailability.expired(now));
-  }
-
-  public void expireRoom(DSLContext tx, UUID roomId, Instant now) {
-    expire(tx, BOOKINGS.ROOM_ID.eq(roomId).and(BookingAvailability.expired(now)));
-  }
-
-  private int expire(DSLContext tx, Condition condition) {
     return tx.update(BOOKINGS)
         .set(BOOKINGS.STATUS, edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)
         .set(BOOKINGS.CANCELLED_AT, BOOKINGS.EXPIRES_AT)
         .set(BOOKINGS.CANCELLATION_REASON, BookingPolicy.EXPIRATION_REASON)
-        .where(condition)
+        .where(BookingAvailability.expired(now))
         .execute();
   }
 

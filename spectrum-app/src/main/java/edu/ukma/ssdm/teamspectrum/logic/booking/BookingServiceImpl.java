@@ -55,7 +55,6 @@ public class BookingServiceImpl implements BookingService {
         BookingFactory.create(
             UUID.randomUUID(), clientId, command, locked.snapshot(), locked.now());
     if (booking.isEmpty()) return new BookingMutationResult.Conflict();
-    repository.expireRoom(tx, command.roomId(), locked.now());
     if (repository.hasOverlap(tx, command, locked.now()))
       return new BookingMutationResult.Conflict();
     repository.insert(tx, booking.orElseThrow());
@@ -124,7 +123,6 @@ public class BookingServiceImpl implements BookingService {
     var inventory = lockInventory(tx, ids.hotelId(), ids.roomId());
     if (inventory.isEmpty()) return new BookingMutationResult.NotFound();
     Instant now = inventory.orElseThrow().now();
-    repository.expireRoom(tx, ids.roomId(), now);
     var booking = repository.findByIdForUpdate(tx, bookingId);
     return booking
         .map(value -> operation.apply(BookingPolicy.effective(value, now), now))
