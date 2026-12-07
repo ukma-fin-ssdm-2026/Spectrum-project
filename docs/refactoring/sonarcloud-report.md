@@ -151,7 +151,7 @@ See [screenshot from analysis panel](measures_after_9d88f0d.png)
 | Congnitive complexity         | 68    |
 | ___*Security Rating___        | A     |
 
-### Refactoring for `v0.2.1`
+### Refactoring for `v0.3.1`
 
 Second round, done by @VeronikaGovorischeva in PR #106.
 
@@ -258,10 +258,10 @@ analysis of `main` after the merge confirms it.
   Complexity 73 → 68, Security Rating C → A).
 - The descriptions of the code smells were drafted with an LLM.
 
-##### Second round (`v0.2.1`)
+##### Second round (`v0.3.1`)
 
 - **Performed by the agent (Claude Code):** both refactorings, the characterization tests
-  and the descriptions in [Refactoring for `v0.2.1`](#refactoring-for-v021). The agent
+  and the descriptions in [Refactoring for `v0.3.1`](#refactoring-for-v031). The agent
   proposed the candidates from the SonarQube Cloud metrics per file and generated the map
   lookup in `EnumParamConverterProvider` and the `hasNoFields` and `noFieldsError` helpers
   in `RoomFactory`.
