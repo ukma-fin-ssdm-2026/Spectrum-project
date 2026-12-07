@@ -107,7 +107,7 @@ class BookingContentionTest {
   void exhaustedLockBudgetIsTemporaryAndReleasesAllTransactionState() throws Exception {
     var command =
         new CreateBookingCommand(
-            roomId, LocalDate.parse("2030-06-05"), LocalDate.parse("2030-06-07"));
+            hotelId, roomId, LocalDate.parse("2030-06-05"), LocalDate.parse("2030-06-07"));
     try (var connection = dataSource.getConnection()) {
       connection.setAutoCommit(false);
       try {

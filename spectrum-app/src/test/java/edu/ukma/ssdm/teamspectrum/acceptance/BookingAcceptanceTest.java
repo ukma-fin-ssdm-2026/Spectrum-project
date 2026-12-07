@@ -259,7 +259,16 @@ class BookingAcceptanceTest {
     given()
         .contentType(ContentType.JSON)
         .cookie("access_token", token(clientId, Role.CLIENT))
-        .body(Map.of("roomId", roomId, "checkIn", "2030-06-07", "checkOut", "2030-06-05"))
+        .body(
+            Map.of(
+                "hotelId",
+                hotelId,
+                "roomId",
+                roomId,
+                "checkIn",
+                "2030-06-07",
+                "checkOut",
+                "2030-06-05"))
         .post(PATH)
         .then()
         .statusCode(400);
@@ -312,7 +321,9 @@ class BookingAcceptanceTest {
         given()
             .contentType(ContentType.JSON)
             .cookie("access_token", token(clientId, Role.CLIENT))
-            .body(Map.of("roomId", roomId, "checkIn", checkIn, "checkOut", checkOut))
+            .body(
+                Map.of(
+                    "hotelId", hotelId, "roomId", roomId, "checkIn", checkIn, "checkOut", checkOut))
             .post(PATH)
             .then()
             .statusCode(status)

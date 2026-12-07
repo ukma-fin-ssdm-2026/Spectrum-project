@@ -179,10 +179,13 @@
         }
       },
       "CreateBooking" : {
-        "description" : "Room and stay dates for a new booking",
+        "description" : "Hotel, room and stay dates for a new booking",
         "type" : "object",
-        "required" : [ "roomId", "checkIn", "checkOut" ],
+        "required" : [ "hotelId", "roomId", "checkIn", "checkOut" ],
         "properties" : {
+          "hotelId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
           "roomId" : {
             "$ref" : "#/components/schemas/UUID"
           },

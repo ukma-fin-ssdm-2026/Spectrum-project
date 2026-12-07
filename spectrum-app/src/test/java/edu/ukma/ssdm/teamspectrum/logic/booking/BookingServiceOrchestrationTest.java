@@ -52,7 +52,8 @@ class BookingServiceOrchestrationTest {
     assertInstanceOf(
         BookingMutationResult.TemporarilyUnavailable.class,
         repository.create(
-            id, new CreateBookingCommand(id, LocalDate.of(2030, 2, 1), LocalDate.of(2030, 2, 2))));
+            id,
+            new CreateBookingCommand(id, id, LocalDate.of(2030, 2, 1), LocalDate.of(2030, 2, 2))));
     assertInstanceOf(BookingMutationResult.TemporarilyUnavailable.class, repository.approve(id));
     assertInstanceOf(
         BookingMutationResult.TemporarilyUnavailable.class,

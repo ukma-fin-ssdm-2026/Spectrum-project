@@ -15,6 +15,7 @@ public class BookingCommandFactory {
     var issues = new ArrayList<FieldIssue>();
     if (request == null)
       return new ParseResult.Invalid<>(List.of(new FieldIssue("request", "must not be null")));
+    if (request.hotelId() == null) issues.add(new FieldIssue("hotelId", "must not be null"));
     if (request.roomId() == null) issues.add(new FieldIssue("roomId", "must not be null"));
     if (request.checkIn() == null) issues.add(new FieldIssue("checkIn", "must not be null"));
     if (request.checkOut() == null) issues.add(new FieldIssue("checkOut", "must not be null"));
@@ -25,7 +26,8 @@ public class BookingCommandFactory {
     }
     if (!issues.isEmpty()) return new ParseResult.Invalid<>(issues);
     return new ParseResult.Valid<>(
-        new CreateBookingCommand(request.roomId(), request.checkIn(), request.checkOut()));
+        new CreateBookingCommand(
+            request.hotelId(), request.roomId(), request.checkIn(), request.checkOut()));
   }
 
   public ParseResult<CancelBookingCommand> cancel(CancelBooking request) {

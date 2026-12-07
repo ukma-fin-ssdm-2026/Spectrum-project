@@ -58,15 +58,15 @@ class BookingControllerTest {
   private static final LocalDate CHECK_OUT = CHECK_IN.plusDays(3);
   private static final String REQUEST =
       """
-      {"roomId":"%s","checkIn":"2030-05-01","checkOut":"2030-05-04"}
+      {"hotelId":"%s","roomId":"%s","checkIn":"2030-05-01","checkOut":"2030-05-04"}
       """
-          .formatted(ROOM);
+          .formatted(HOTEL, ROOM);
 
   @InjectMock BookingService service;
 
   @Test
   void createUsesSubjectAndReturnsPriceSnapshots() {
-    when(service.create(CLIENT, new CreateBookingCommand(ROOM, CHECK_IN, CHECK_OUT)))
+    when(service.create(CLIENT, new CreateBookingCommand(HOTEL, ROOM, CHECK_IN, CHECK_OUT)))
         .thenReturn(new BookingMutationResult.Success(booking()));
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
@@ -81,7 +81,7 @@ class BookingControllerTest {
         .body("pricePerNight", equalTo(100))
         .body("currency", equalTo("USD"))
         .body("totalPrice", equalTo(300));
-    verify(service).create(CLIENT, new CreateBookingCommand(ROOM, CHECK_IN, CHECK_OUT));
+    verify(service).create(CLIENT, new CreateBookingCommand(HOTEL, ROOM, CHECK_IN, CHECK_OUT));
   }
 
   @ParameterizedTest
@@ -108,7 +108,13 @@ class BookingControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{}", "{\"roomId\":\"not-a-uuid\"}", "{\"checkIn\":\"tomorrow\"}"})
+  @ValueSource(
+      strings = {
+        "{}",
+        "{\"hotelId\":\"not-a-uuid\"}",
+        "{\"roomId\":\"not-a-uuid\"}",
+        "{\"checkIn\":\"tomorrow\"}"
+      })
   void malformedCreateDoesNotCallService(String request) {
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
@@ -125,9 +131,9 @@ class BookingControllerTest {
   void invalidStayOrderReturnsBadRequestBeforeService() {
     String request =
         """
-        {"roomId":"%s","checkIn":"2030-05-04","checkOut":"2030-05-01"}
+        {"hotelId":"%s","roomId":"%s","checkIn":"2030-05-04","checkOut":"2030-05-01"}
         """
-            .formatted(ROOM);
+            .formatted(HOTEL, ROOM);
     given()
         .cookie(AuthController.authTokenName, token(Role.CLIENT))
         .contentType(ContentType.JSON)

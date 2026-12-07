@@ -304,14 +304,6 @@ public class RoomRepositoryImpl implements RoomRepository {
     return context.selectFrom(ROOMS).where(ROOMS.HOTEL_ID.eq(hotelId).and(ROOMS.ID.eq(roomId)));
   }
 
-  public Optional<UUID> findHotelId(DSLContext tx, UUID roomId) {
-    return tx.select(ROOMS.HOTEL_ID)
-        .from(ROOMS)
-        .where(ROOMS.ID.eq(roomId))
-        .queryTimeout(dbConfig.queryTimeoutSeconds())
-        .fetchOptional(ROOMS.HOTEL_ID);
-  }
-
   /** Lock a room and advance its revision before exposing a booking snapshot. */
   public Optional<BookingRoomSnapshot> lockForBooking(DSLContext tx, UUID hotelId, UUID roomId) {
     return lockRowForBooking(tx, hotelId, roomId)

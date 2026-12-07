@@ -46,9 +46,7 @@ public class BookingServiceImpl implements BookingService {
 
   private BookingMutationResult createInTransaction(
       DSLContext tx, UUID clientId, CreateBookingCommand command) {
-    var hotelId = rooms.findHotelId(tx, command.roomId());
-    if (hotelId.isEmpty()) return new BookingMutationResult.NotFound();
-    var inventory = lockInventory(tx, hotelId.orElseThrow(), command.roomId());
+    var inventory = lockInventory(tx, command.hotelId(), command.roomId());
     if (inventory.isEmpty()) return new BookingMutationResult.NotFound();
     var locked = inventory.orElseThrow();
     var booking =

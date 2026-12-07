@@ -150,13 +150,16 @@ components:
           minLength: 12
           maxLength: 72
     CreateBooking:
-      description: Room and stay dates for a new booking
+      description: "Hotel, room and stay dates for a new booking"
       type: object
       required:
+      - hotelId
       - roomId
       - checkIn
       - checkOut
       properties:
+        hotelId:
+          $ref: "#/components/schemas/UUID"
         roomId:
           $ref: "#/components/schemas/UUID"
         checkIn:

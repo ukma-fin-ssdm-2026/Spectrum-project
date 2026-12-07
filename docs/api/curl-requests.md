@@ -151,7 +151,7 @@ Create a booking with a client cookie. Replace dates with a future stay and save
 ```sh
 curl -i -X POST "$BASE_URL/v1/api/bookings" \
   -H 'Content-Type: application/json' -b cookies.txt \
-  -d '{"roomId":"74f8ed09-36e8-4024-8d99-a790de8ae570","checkIn":"2030-06-05","checkOut":"2030-06-07"}'
+  -d "{\"hotelId\":\"$HOTEL_ID\",\"roomId\":\"$ROOM_ID\",\"checkIn\":\"2030-06-05\",\"checkOut\":\"2030-06-07\"}"
 
 # Approval requires a worker cookie and the JSON header, even with no body.
 curl -i -X POST "$BASE_URL/v1/api/bookings/$BOOKING_ID/approve" \

@@ -91,13 +91,17 @@ class BookingServiceTest {
         .set(USERS.PASSWORD_HASH, "unused")
         .set(USERS.ROLE, UserRole.CLIENT)
         .execute();
+    insertHotel(hotelId);
+    insertRoom(roomId, "101");
+  }
+
+  private void insertHotel(UUID id) {
     dsl.insertInto(HOTELS)
-        .set(HOTELS.ID, hotelId)
-        .set(HOTELS.NAME, hotelId.toString())
+        .set(HOTELS.ID, id)
+        .set(HOTELS.NAME, id.toString())
         .set(HOTELS.PRICE_PER_NIGHT, BigDecimal.TEN)
         .set(HOTELS.RATING, 4.0)
         .execute();
-    insertRoom(roomId, "101");
   }
 
   private void insertRoom(UUID id, String roomNumber) {
@@ -135,6 +139,21 @@ class BookingServiceTest {
         .where(ROOMS.ID.eq(roomId))
         .execute();
     assertEquals(row, found(bookings.findById(row.id(), actor())));
+  }
+
+  @Test
+  void createRejectsRoomThatBelongsToAnotherHotel() {
+    UUID otherHotelId = UUID.randomUUID();
+    insertHotel(otherHotelId);
+    try {
+      var command =
+          new CreateBookingCommand(
+              otherHotelId, roomId, LocalDate.of(2030, 6, 5), LocalDate.of(2030, 6, 7));
+      assertInstanceOf(BookingMutationResult.NotFound.class, bookings.create(clientId, command));
+      assertEquals(0, dsl.fetchCount(BOOKINGS, BOOKINGS.ROOM_ID.eq(roomId)));
+    } finally {
+      dsl.deleteFrom(HOTELS).where(HOTELS.ID.eq(otherHotelId)).execute();
+    }
   }
 
   @Test
@@ -493,7 +512,7 @@ class BookingServiceTest {
         bookings.create(
             clientId,
             new CreateBookingCommand(
-                secondRoomId, LocalDate.of(2030, 6, 5), LocalDate.of(2030, 6, 6))));
+                hotelId, secondRoomId, LocalDate.of(2030, 6, 5), LocalDate.of(2030, 6, 6))));
     time.set(first.expiresAt().plusSeconds(86400 * 3));
     assertEquals(3, expired(expiration.expireDueBookings()));
     assertEquals(
@@ -561,7 +580,8 @@ class BookingServiceTest {
 
   private BookingMutationResult create(String in, String out) {
     return bookings.create(
-        clientId, new CreateBookingCommand(roomId, LocalDate.parse(in), LocalDate.parse(out)));
+        clientId,
+        new CreateBookingCommand(hotelId, roomId, LocalDate.parse(in), LocalDate.parse(out)));
   }
 
   private static BookingRecord found(BookingLookupResult result) {

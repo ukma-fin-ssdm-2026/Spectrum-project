@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
+import edu.ukma.ssdm.teamspectrum.api.common.parse.FieldIssue;
 import edu.ukma.ssdm.teamspectrum.api.common.parse.ParseResult;
 import edu.ukma.ssdm.teamspectrum.logic.booking.BookingActor;
 import edu.ukma.ssdm.teamspectrum.logic.booking.BookingSearchCriteria;
@@ -23,21 +24,24 @@ import org.junit.jupiter.params.provider.ValueSource;
 class BookingFactoriesTest {
   private final BookingCommandFactory commands = new BookingCommandFactory();
   private final LocalDate checkIn = LocalDate.of(2030, 5, 1);
+  private final UUID hotel = UUID.randomUUID();
   private final UUID room = UUID.randomUUID();
 
   @Test
-  void createRetainsRoomAndDates() {
+  void createRetainsHotelRoomAndDates() {
     assertEquals(
-        new ParseResult.Valid<>(new CreateBookingCommand(room, checkIn, checkIn.plusDays(1))),
-        commands.create(new CreateBooking(room, checkIn, checkIn.plusDays(1))));
+        new ParseResult.Valid<>(
+            new CreateBookingCommand(hotel, room, checkIn, checkIn.plusDays(1))),
+        commands.create(new CreateBooking(hotel, room, checkIn, checkIn.plusDays(1))));
   }
 
   @Test
   void missingCreateFieldsAreReportedTogether() {
     var result =
         assertInstanceOf(
-            ParseResult.Invalid.class, commands.create(new CreateBooking(null, null, null)));
-    assertEquals(3, result.issues().size());
+            ParseResult.Invalid.class, commands.create(new CreateBooking(null, null, null, null)));
+    assertEquals(4, result.issues().size());
+    assertEquals(new FieldIssue("hotelId", "must not be null"), result.issues().getFirst());
     assertInstanceOf(ParseResult.Invalid.class, commands.create(null));
   }
 
@@ -47,11 +51,8 @@ class BookingFactoriesTest {
       var result =
           assertInstanceOf(
               ParseResult.Invalid.class,
-              commands.create(new CreateBooking(room, checkIn, checkout)));
-      assertEquals(
-          "checkOut",
-          ((edu.ukma.ssdm.teamspectrum.api.common.parse.FieldIssue) result.issues().getFirst())
-              .path());
+              commands.create(new CreateBooking(hotel, room, checkIn, checkout)));
+      assertEquals("checkOut", ((FieldIssue) result.issues().getFirst()).path());
     }
   }
 

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class BookingPolicyTest {
   private static final UUID CLIENT = UUID.randomUUID();
+  private static final UUID HOTEL = UUID.randomUUID();
   private static final UUID ROOM = UUID.randomUUID();
   private static final Instant NOW = Instant.parse("2030-03-01T00:00:00Z");
 
@@ -108,12 +109,12 @@ class BookingPolicyTest {
 
   private static CreateBookingCommand command() {
     return new CreateBookingCommand(
-        ROOM, LocalDate.parse("2030-03-10"), LocalDate.parse("2030-03-11"));
+        HOTEL, ROOM, LocalDate.parse("2030-03-10"), LocalDate.parse("2030-03-11"));
   }
 
   private static BookingFactory.InventorySnapshot snapshot(
       LocalTime time, String zone, long expiration, boolean active) {
     return new BookingFactory.InventorySnapshot(
-        UUID.randomUUID(), active, expiration, time, zone, new BigDecimal("125.50"), "EUR");
+        HOTEL, active, expiration, time, zone, new BigDecimal("125.50"), "EUR");
   }
 }

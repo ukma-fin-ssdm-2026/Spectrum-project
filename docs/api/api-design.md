@@ -109,8 +109,9 @@ is accepted and leaves the room unchanged.
 
 ### Status codes and validation
 
-Booking creation accepts `roomId`, `checkIn` and `checkOut`. Approval has no request body;
-cancellation accepts an optional JSON object containing `reason` (up to 1000 characters).
+Booking creation requires `hotelId`, `roomId`, `checkIn` and `checkOut`. The room must
+belong to the specified hotel or creation returns 404. Approval has no request body.
+Cancellation accepts an optional JSON object containing `reason` (up to 1000 characters).
 All booking writes require `Content-Type: application/json`, including empty approval and
 cancellation requests. Missing or unsupported media types return 415. Hotel policy accepts
 `pendingBookingExpiration` (positive ISO duration in whole seconds), `checkInTime` (local
