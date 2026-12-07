@@ -12,6 +12,7 @@ import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
 import java.util.UUID;
 import org.jooq.exception.DataAccessException;
@@ -46,6 +47,23 @@ class HotelTimeoutTest {
         .body("message", not(containsString("Query timed out")));
 
     verify(hotelService).findById(hotelId);
+  }
+
+  @Test
+  void getHotelReturnsServiceUnavailableWhenTheDatabaseCannotBeReached() {
+    var hotelId = UUID.randomUUID();
+    when(hotelService.findById(hotelId))
+        .thenThrow(
+            new DataAccessException(
+                "No connection", new SQLException("Connection refused", "08001")));
+
+    given()
+        .when()
+        .get("/v1/api/hotels/" + hotelId)
+        .then()
+        .statusCode(503)
+        .header("Retry-After", equalTo("5"))
+        .body("message", equalTo("The database is unavailable. Please try again later."));
   }
 
   @Test
