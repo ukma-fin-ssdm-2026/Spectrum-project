@@ -175,10 +175,10 @@ public class RoomRepositoryImpl implements RoomRepository {
 
   private RoomMutationResult updateInTransaction(
       DSLContext tx, UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-    if (hotels.lockForBooking(tx, hotelId, false).isEmpty()) {
+    if (hotels.lockForBooking(tx, hotelId).isEmpty()) {
       return new RoomMutationResult.NotFound();
     }
-    var existing = lockRowForBooking(tx, hotelId, roomId, false);
+    var existing = lockRowForBooking(tx, hotelId, roomId);
     if (existing.isEmpty()) {
       return new RoomMutationResult.NotFound();
     }
@@ -313,9 +313,8 @@ public class RoomRepositoryImpl implements RoomRepository {
   }
 
   /** Lock a room and advance its revision before exposing a booking snapshot. */
-  public Optional<BookingRoomSnapshot> lockForBooking(
-      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
-    return lockRowForBooking(tx, hotelId, roomId, skipLocked)
+  public Optional<BookingRoomSnapshot> lockForBooking(DSLContext tx, UUID hotelId, UUID roomId) {
+    return lockRowForBooking(tx, hotelId, roomId)
         .map(
             room ->
                 new BookingRoomSnapshot(
@@ -326,13 +325,12 @@ public class RoomRepositoryImpl implements RoomRepository {
                     room.getCurrency()));
   }
 
-  private Optional<RoomsRecord> lockRowForBooking(
-      DSLContext tx, UUID hotelId, UUID roomId, boolean skipLocked) {
-    var query = mkFindById(tx, hotelId, roomId).forUpdate();
+  private Optional<RoomsRecord> lockRowForBooking(DSLContext tx, UUID hotelId, UUID roomId) {
     var room =
-        skipLocked
-            ? query.skipLocked().queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional()
-            : query.queryTimeout(dbConfig.queryTimeoutSeconds()).fetchOptional();
+        mkFindById(tx, hotelId, roomId)
+            .forUpdate()
+            .queryTimeout(dbConfig.queryTimeoutSeconds())
+            .fetchOptional();
     room.ifPresent(
         locked -> {
           tx.update(ROOMS)

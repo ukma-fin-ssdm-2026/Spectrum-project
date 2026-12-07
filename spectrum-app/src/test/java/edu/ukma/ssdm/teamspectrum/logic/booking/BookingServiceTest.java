@@ -286,8 +286,8 @@ class BookingServiceTest {
                           staleSnapshot.countDown();
                           await(winnerCommitted);
                         }
-                        hotelRepository.lockForBooking(tx, hotelId, false).orElseThrow();
-                        roomRepository.lockForBooking(tx, hotelId, roomId, false).orElseThrow();
+                        hotelRepository.lockForBooking(tx, hotelId).orElseThrow();
+                        roomRepository.lockForBooking(tx, hotelId, roomId).orElseThrow();
                         Instant now = clock.instant();
                         return tx.fetchExists(
                             DSL.selectOne()

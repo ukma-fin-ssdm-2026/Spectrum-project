@@ -63,9 +63,9 @@ public class BookingServiceImpl implements BookingService {
   }
 
   private Optional<LockedInventory> lockInventory(DSLContext tx, UUID hotelId, UUID roomId) {
-    var hotel = hotels.lockForBooking(tx, hotelId, false);
+    var hotel = hotels.lockForBooking(tx, hotelId);
     if (hotel.isEmpty()) return Optional.empty();
-    var room = rooms.lockForBooking(tx, hotelId, roomId, false);
+    var room = rooms.lockForBooking(tx, hotelId, roomId);
     if (room.isEmpty()) return Optional.empty();
     var settings = hotel.orElseThrow();
     var physicalRoom = room.orElseThrow();

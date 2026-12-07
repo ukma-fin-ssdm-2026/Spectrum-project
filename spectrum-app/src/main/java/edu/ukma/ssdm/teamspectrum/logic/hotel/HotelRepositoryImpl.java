@@ -134,13 +134,13 @@ public class HotelRepositoryImpl implements HotelRepository {
   }
 
   /** Lock booking settings while a booking transaction checks and changes inventory. */
-  public Optional<BookingSettingsSnapshot> lockForBooking(
-      DSLContext tx, UUID hotelId, boolean skipLocked) {
-    var query = tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).forShare();
+  public Optional<BookingSettingsSnapshot> lockForBooking(DSLContext tx, UUID hotelId) {
     var row =
-        skipLocked
-            ? query.skipLocked().queryTimeout(config.queryTimeoutSeconds()).fetchOptional()
-            : query.queryTimeout(config.queryTimeoutSeconds()).fetchOptional();
+        tx.selectFrom(HOTELS)
+            .where(HOTELS.ID.eq(hotelId))
+            .forShare()
+            .queryTimeout(config.queryTimeoutSeconds())
+            .fetchOptional();
     return row.map(
         hotel ->
             new BookingSettingsSnapshot(
