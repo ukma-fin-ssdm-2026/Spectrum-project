@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, errorText, queryString, type Hotel, type Page, type Room } from "../api";
 import { DateInput, FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
 import { Chips, Pager } from "../components/Layout";
-import { addressLine, listFromText, money, roomTypeNames } from "../format";
+import { addressLine, hotelPrice, listFromText, money, roomTypeNames } from "../format";
 import { isStaff, useSession } from "../session";
 
 const roomTypeOptions: [string, string][] = [["SINGLE", "Одномісна"], ["DOUBLE", "Двомісна"], ["SUITE", "Люкс"]];
@@ -157,7 +157,7 @@ export function HotelPage() {
         <h1>{hotel.name}</h1>
         <p className="muted">{addressLine(hotel.address)}</p>
         <p>
-          <span className="price">{money(hotel.pricePerNight)} / ніч</span> · ★ {Number(hotel.rating || 0).toFixed(1)}
+          <span className="price">{hotelPrice(hotel.pricePerNight)}</span> · ★ {Number(hotel.rating || 0).toFixed(1)}
         </p>
         <Chips items={hotel.amenities ?? []} />
       </div>

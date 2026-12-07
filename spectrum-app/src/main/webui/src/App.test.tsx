@@ -55,7 +55,7 @@ describe("hotel search", () => {
     renderAt("/?location=Kyiv&sortBy=PRICE_PER_NIGHT");
 
     const card = (await screen.findByText("Grand Budapest")).closest("article")!;
-    expect(within(card).getByText("145.00 UAH / ніч")).toBeInTheDocument();
+    expect(within(card).getByText("від 145.00 UAH / ніч")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Переглянути кімнати" })).toHaveAttribute("href", "/hotels/h1");
     const search = calls.find((c) => c.url.startsWith("/v1/api/hotels"))!;
     expect(search.url).toContain("location=Kyiv");
@@ -130,7 +130,7 @@ describe("filter groups", () => {
     });
     renderAt("/?minPrice=10&maxPrice=20&currency=USD");
 
-    expect(await screen.findByText("145.00 UAH / ніч (≈ 3.63 USD)")).toBeInTheDocument();
+    expect(await screen.findByText("від 145.00 UAH / ніч (≈ 3.63 USD)")).toBeInTheDocument();
     const search = calls.find((c) => c.url.startsWith("/v1/api/hotels"))!;
     expect(search.url).toContain("minPrice=400");
     expect(search.url).toContain("maxPrice=800");

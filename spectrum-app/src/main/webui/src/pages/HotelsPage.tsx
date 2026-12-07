@@ -3,14 +3,14 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorText, queryString, type Hotel, type Page } from "../api";
 import { DateInput, FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
 import { Chips, Pager } from "../components/Layout";
-import { addressLine, listFromText, money } from "../format";
+import { addressLine, hotelPrice, listFromText, money } from "../format";
 import { currencies, fromUah, isCurrency, loadRates, toUah, type Currency, type Rates } from "../rates";
 
 const pageSize = 12;
 
 export function HotelCard({ hotel, currency, rates }: { hotel: Hotel; currency: Currency; rates: Rates | null }) {
   const converted =
-    currency !== "UAH" && rates && hotel.pricePerNight !== null ? ` (≈ ${money(fromUah(hotel.pricePerNight, currency, rates), currency)})` : "";
+    currency !== "UAH" && rates && hotel.pricePerNight ? ` (≈ ${money(fromUah(hotel.pricePerNight, currency, rates), currency)})` : "";
   return (
     <article className="card">
       {hotel.pictureUrl ? (
@@ -24,7 +24,8 @@ export function HotelCard({ hotel, currency, rates }: { hotel: Hotel; currency: 
         <h3>{hotel.name}</h3>
         <span className="muted">{addressLine(hotel.address)}</span>
         <span className="price">
-          {money(hotel.pricePerNight)} / ніч{converted}
+          {hotelPrice(hotel.pricePerNight)}
+          {converted}
         </span>
         <span>★ {Number(hotel.rating || 0).toFixed(1)}</span>
         <Chips items={hotel.amenities ?? []} />
@@ -139,7 +140,7 @@ export function HotelsPage() {
             <Input label="Від" name="minPrice" type="number" min={0} step="0.01" errors={errors} defaultValue={minPrice ?? ""} />
             <Input label="До" name="maxPrice" type="number" min={0} step="0.01" errors={errors} defaultValue={maxPrice ?? ""} />
             <Select label="Валюта" name="currency" defaultValue={currency} options={currencies.map((c) => [c, c])} />
-            <p className="muted hint">Ціни зберігаються в гривнях; суми в USD та EUR перераховуються за курсом НБУ на сьогодні.</p>
+            <p className="muted hint">Ціна готелю — найнижча ціна його активних кімнат у гривнях; суми в USD та EUR перераховуються за курсом НБУ на сьогодні.</p>
           </FilterGroup>
           <FilterGroup title="Рейтинг" active={Boolean(minRating || maxRating)} summary={range(minRating, maxRating, " ★")}>
             <Input label="Від" name="minRating" type="number" min={0} max={5} step="0.1" errors={errors} defaultValue={minRating ?? ""} />

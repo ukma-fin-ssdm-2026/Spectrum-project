@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressLine, isoToUa, listFromText, money, uaToIso } from "./format";
+import { addressLine, hotelPrice, isoToUa, listFromText, money, uaToIso } from "./format";
 
 describe("dates", () => {
   it("converts ISO dates to дд.мм.рррр and back", () => {
@@ -24,6 +24,11 @@ describe("display helpers", () => {
   it("joins the address parts that are present", () => {
     expect(addressLine({ city: "Kyiv", district: "Podil", street: "Skovorody", buildingNumber: 7 })).toBe("Kyiv, Podil, Skovorody, 7");
     expect(addressLine(null)).toBe("");
+  });
+
+  it("shows the hotel price as a price from, or that the hotel has no rooms yet", () => {
+    expect(hotelPrice(900)).toBe("від 900.00 UAH / ніч");
+    expect(hotelPrice(0)).toBe("ще немає кімнат");
   });
 
   it("splits a comma-separated list and drops empty items", () => {
