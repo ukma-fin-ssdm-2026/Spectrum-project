@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.api.common.param;
 
 import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import edu.ukma.ssdm.teamspectrum.api.hotel.HotelSortBy;
 import edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ext.ParamConverter;
@@ -19,6 +20,8 @@ public class EnumParamConverterProvider implements ParamConverterProvider {
       Class<T> rawType, java.lang.reflect.Type genericType, Annotation[] annotations) {
     if (rawType == RoomSortBy.class) {
       return (ParamConverter<T>) new EnumParamConverter<>(RoomSortBy.class);
+    } else if (rawType == HotelSortBy.class) {
+      return (ParamConverter<T>) new EnumParamConverter<>(HotelSortBy.class);
     } else if (rawType == SortOrder.class) {
       return (ParamConverter<T>) new EnumParamConverter<>(SortOrder.class);
     } else return null;
