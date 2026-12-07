@@ -2,8 +2,25 @@
 package edu.ukma.ssdm.teamspectrum.logic.auth;
 
 <span class="fc" id="L4">public enum Role {</span>
-<span class="fc" id="L5">  CLIENT,</span>
-<span class="fc" id="L6">  WORKER,</span>
-<span class="fc" id="L7">  ADMIN</span>
+<span class="fc" id="L5">  CLIENT(Values.CLIENT),</span>
+<span class="fc" id="L6">  WORKER(Values.WORKER),</span>
+<span class="fc" id="L7">  ADMIN(Values.ADMIN);</span>
+
+  private final String roleName;
+
+<span class="fc" id="L11">  Role(String roleName) {</span>
+<span class="fc" id="L12">    this.roleName = roleName;</span>
+<span class="fc" id="L13">  }</span>
+
+  @Override
+  public String toString() {
+<span class="fc" id="L17">    return roleName;</span>
+  }
+
+<span class="nc" id="L20">  public static class Values {</span>
+    public static final String CLIENT = &quot;CLIENT&quot;;
+    public static final String WORKER = &quot;WORKER&quot;;
+    public static final String ADMIN = &quot;ADMIN&quot;;
+  }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

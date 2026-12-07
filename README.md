@@ -1,22 +1,26 @@
 # Spectrum-project
 
-[![CI Test](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/github-actions-test.yml/badge.svg?branch=main)](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/github-actions-test.yml)
+[![CI](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/ci.yml/badge.svg)](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/ci.yml)
+[![SonarQube Cloud](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/sonar.yml/badge.svg)](https://github.com/ukma-fin-ssdm-2026/Spectrum-project/actions/workflows/sonar.yml)
+
+Service deployed at `https://spectrum-app-manual.onrender.com`
+
+See [Request examples](docs/api/curl-requests.md)
 
 ## Team
 
 **Spectrum team**
 
-| Member | GitHub | Role(s) |
-|---|---|---|
-| Данило | [@Demon4ort](https://github.com/Demon4ort) | CI Maintainer, Requirements Lead, FR Lead, Quality Lead |
+| Member   | GitHub                                                           | Role(s)                                                                         |
+|----------|------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| Данило   | [@Demon4ort](https://github.com/Demon4ort)                       | CI Maintainer, Requirements Lead, FR Lead, Quality Lead                         |
 | Вероніка | [@VeronikaGovorischeva](https://github.com/VeronikaGovorischeva) | Repo Maintainer, Traceability Lead, Documentation Lead (requirements artifacts) |
-| Павло | [@FalsePromisee](https://github.com/FalsePromisee) | Issue Tracker Lead |
-| Роман | [@Roman19122006](https://github.com/Roman19122006) | Documentation Lead (README, team charter), Project Brief Lead |
+| Павло    | [@FalsePromisee](https://github.com/FalsePromisee)               | Issue Tracker Lead                                                              |
+| Роман    | [@Roman19122006](https://github.com/Roman19122006)               | Documentation Lead (README, team charter), Project Brief Lead                   |
 
 Roles are described in the [Team charter](TeamCharter.md); the task process is described in
 [Task workflow](docs/process/task-workflow.md).
 
-[Project Description](./Project-Description.md)
 
 ### Team charter document:
 
@@ -24,6 +28,7 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 
 ## Requirements artefacts:
 
+- [Project Description](./Project-Description.md)
 - [Requirements](docs/requirements/requirements.md)
 - [User stories](docs/requirements/user-stories.md)
 - [Requirements traceability matrix](docs/requirements/rtm.md)
@@ -68,6 +73,16 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 - [Static analysis](docs/code-quality/static-analysis.md)
 - [Code review report](docs/code-quality/review-report.md)
 
+### Refactoring:
+
+- [SonarCloud report](docs/refactoring/sonarcloud-report.md)
+
+### Reliability:
+
+- [Reliability report](docs/reliability/reliability-report.md)
+- [Scavenger hunt](docs/reliability/scavenger-hunt.md)
+
+
 ### How to run locally:
 
 #### Prerequisites:
@@ -85,7 +100,7 @@ The app uses PostgreSQL in Docker Compose.
 
 App expects next env variables to be provided:
 
-- DB_URL="jdbc:postgresql://localhost:5433/spectrum
+- DB_URL="jdbc:postgresql://localhost:5433/spectrum"
 - DB_USERNAME="spectrum"
 - DB_PASSWORD="spectrum"
 - JWT_SECRET="local-dev-only-secret-change-this-123456"
@@ -153,6 +168,17 @@ with [Find Security Bugs](https://find-sec-bugs.github.io/).
 
 Pre-commit runs Spotless, SpotBugs, and Gitleaks before each commit. Install Python 3,
 then install the `pre-commit` package and Git hook once after cloning the repository.
+
+The Maven hooks need `DB_PASSWORD` for database-backed code generation. To provide it
+without setting a system or user environment variable, create a repository-root `.env`
+file (it is ignored by Git) containing:
+
+```dotenv
+DB_PASSWORD=spectrum
+```
+
+Start the local PostgreSQL service before committing. The Maven hook wrapper reads
+`DB_PASSWORD` from `.env`; an already-set process environment variable takes precedence.
 
 **Linux / macOS**
 

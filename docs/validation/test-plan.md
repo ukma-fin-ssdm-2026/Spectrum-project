@@ -51,8 +51,8 @@ it does not switch off the integration tests.
 | TP-10 | Hotels Service/hotel search       | Integration | Positive                 | Search by city or district returns `200` and only hotels in that location, case-insensitive                                                   | @Demon4ort             | FR-008                  |
 | TP-11 | Hotels Service/hotel filters      | Integration | Positive                 | Filters by price range, rating range and amenities are combined with AND: only hotels matching every filter and having all amenities return | @Demon4ort             | FR-009, FR-010, FR-011  |
 | TP-15 | Hotels Service/search parameters  | Unit        | Negative                 | Past check-in date, negative price, rating outside 0–5, or too many amenities is rejected by validation, and the endpoint returns `400`        | @Demon4ort             | FR-008, FR-009, FR-010  |
-| TP-16 | Hotels Service/sorting            | Integration | Positive                 | Sorting by `PricePerNight` or `Rating`, `Asc` or `Desc`, orders by the requested field, checked on hotels whose price order and rating order differ | @VeronikaGovorischeva  | FR-009, FR-010 (US-004) |
-| TP-17 | Hotels Service/hotel page         | Integration | Positive, Negative       | `GET /v1/api/hotels/{id}` returns `200` with name, address, price, rating and amenities for an existing hotel and `404` for an unknown id   | @VeronikaGovorischeva  | FR-012 (US-003)         |
+| TP-16 | Hotels Service/sorting            | Integration | Positive                 | Sorting by `PricePerNight` or `Rating`, `Asc` or `Desc`, orders by the requested field, checked on hotels whose price order and rating order differ | @VeronikaGovorischeva  | FR-023, FR-024 (US-004) |
+| TP-17 | Hotels Service/hotel page         | Integration | Positive, Negative       | `GET /v1/api/hotels/{id}` returns `200` with name, address, price, rating and amenities for an existing hotel and `404` for an unknown id   | @VeronikaGovorischeva  | FR-025 (US-003)         |
 | TP-18 | Hotels Service/create hotel       | Integration | Negative                 | `POST /v1/api/hotels` without an auth cookie returns `401`, and without the worker or admin role returns `403`; no hotel is saved            | @VeronikaGovorischeva  | SEC-003                 |
 | TP-19 | Hotels Service/search performance | System      | Positive (NFR)           | 95th percentile response time of `GET /v1/api/hotels?location=Kyiv` is **≤ 2 s** with **20 concurrent users** for 1 min (k6), 0% errors     | @Demon4ort             | PERF-001                |
 
@@ -82,10 +82,11 @@ not in every CI run. The result (p95 time and error rate) is recorded in the pul
 | TP-8  | Auth Service/PermissionGrant management | System      | Positive                 | Worker can create a room in hotel after receiving valid `PermissionGrant` by Administrator                   | @Demon4ort | FR-001, SEC-003 |
 | TP-12 | Hotels and Rooms Service/room view      | System      | Positive                 | After selecting a hotel, the client sees only rooms free for the selected dates                              | @Demon4ort | FR-012          |
 | TP-20 | Hotels and Rooms Service/room view      | Integration | Negative                 | Room list for an unknown hotel returns `404`; check-out before check-in returns `400`                        | @Demon4ort | FR-012          |
+| TP-21 | Hotels and Rooms Service/room and booking | System      | Positive (NFR)           | At least 4 out of 5 first-time users search for a room and complete a booking without assistance within 5 minutes | @Demon4ort | FR-012, FR-013, FR-015, USB-001 |
 
 ### AI usage note
 
-The changes after the peer review (the split into executable and planned rows, TP-13 – TP-20,
+The initial draft of the plan was made with an LLM. The changes after the peer review (the split into executable and planned rows, TP-13 – TP-20,
 status codes, the CI section and the known defects) were drafted with an LLM (Claude) from the
 review comments, the code and `ci.yml`. Verification: every test name and status code was
 checked against the code; reviewed in the pull request before merging.

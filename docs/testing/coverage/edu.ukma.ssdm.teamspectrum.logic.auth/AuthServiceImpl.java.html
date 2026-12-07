@@ -31,7 +31,7 @@ public class AuthServiceImpl implements AuthService {
 <span class="fc" id="L31">  }</span>
 
   public IssuedToken register(RegisterRequest request) {
-<span class="fc" id="L34">    logger.debug(&quot;Register request: {}&quot;, request);</span>
+<span class="fc" id="L34">    logger.debug(&quot;Register request: {}&quot;, request.email());</span>
 <span class="fc" id="L35">    String email = userFactory.normalizeEmail(request.email());</span>
 <span class="fc" id="L36">    User user = userFactory.create(email, request.password());</span>
 <span class="fc bfc" id="L37" title="All 2 branches covered.">    if (userRepository.findByEmail(user.email()).isPresent()) {</span>

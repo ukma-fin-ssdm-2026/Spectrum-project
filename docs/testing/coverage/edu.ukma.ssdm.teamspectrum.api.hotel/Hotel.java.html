@@ -16,7 +16,7 @@ public record Hotel(
     @Schema(examples = {pricePerNightExample}) BigDecimal pricePerNight,
     @DecimalMin(&quot;0.0&quot;) @DecimalMax(&quot;5.0&quot;) @Schema(examples = {ratingExample}) double rating,
     @Schema(examples = {amenitiesExample}) Set&lt;String&gt; amenities) {
-  static final String idExample = &quot;123e4567-e89b-12d3-a456-426614174000&quot;;
+  public static final String idExample = &quot;123e4567-e89b-12d3-a456-426614174000&quot;;
   static final String nameExample = &quot;Grand Budapest&quot;;
   static final String pictureUrlExample = &quot;https://example.com/hotels/grand-budapest.jpg&quot;;
   static final String pricePerNightExample = &quot;145.00&quot;;

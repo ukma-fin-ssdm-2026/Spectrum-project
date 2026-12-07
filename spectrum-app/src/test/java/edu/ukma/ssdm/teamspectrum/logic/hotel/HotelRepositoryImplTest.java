@@ -2,13 +2,17 @@
 package edu.ukma.ssdm.teamspectrum.logic.hotel;
 
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.HotelAmenities.HOTEL_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
+import static org.junit.jupiter.api.Assertions.*;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.repository.RepositoryTestProfile;
+import edu.ukma.ssdm.teamspectrum.logic.room.CreateRoomCommand;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomType;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -19,23 +23,28 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.javamoney.moneta.Money;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @QuarkusTest
 @TestProfile(RepositoryTestProfile.class)
+@Tag("integration")
 class HotelRepositoryImplTest {
   @Inject HotelRepository repository;
+  @Inject RoomRepository roomRepository;
   @Inject DSLContext dsl;
 
   @BeforeEach
   @AfterEach
   void cleanUp() {
-    dsl.deleteFrom(HOTEL_AMENITIES).execute();
+    dsl.deleteFrom(ROOM_AMENITIES).execute();
+    dsl.deleteFrom(ROOMS).execute();
     dsl.deleteFrom(HOTELS).execute();
     dsl.deleteFrom(AMENITIES).execute();
   }
@@ -47,19 +56,38 @@ class HotelRepositoryImplTest {
 
   @Test
   void addAndFindById() {
-    HotelRecord hotel = hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("wifi", "pool"));
+    HotelRecord hotel =
+        hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("hotel-only amenity"));
 
     repository.add(hotel);
+    addRoom(hotel, "101", Set.of("wifi", "pool"));
 
-    assertEquals(Optional.of(hotel), repository.findById(hotel.id()));
+    assertEquals(
+        Optional.of(withAmenities(hotel, Set.of("wifi", "pool"))), repository.findById(hotel.id()));
+  }
+
+  @Test
+  void addExistingReturnsFalse() {
+    HotelRecord hotel =
+        hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("hotel-only amenity"));
+
+    var actualCreated = repository.add(hotel);
+    var actualAlreadyExists = repository.add(hotel);
+
+    assertTrue(actualCreated);
+    assertFalse(actualAlreadyExists);
   }
 
   @Test
   void findByName() {
-    HotelRecord hotel = hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("wifi"));
+    HotelRecord hotel =
+        hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("hotel-only amenity"));
     repository.add(hotel);
+    addRoom(hotel, "101", Set.of("wifi"));
 
-    assertEquals(Optional.of(hotel), repository.findByName(" SpEctrum HotEl "));
+    assertEquals(
+        Optional.of(withAmenities(hotel, Set.of("wifi"))),
+        repository.findByName(" SpEctrum HotEl "));
   }
 
   @Test
@@ -73,11 +101,22 @@ class HotelRepositoryImplTest {
   @Test
   void searchFiltersByLocationPriceRatingAndAllRequestedAmenities() {
     HotelRecord matching = hotel("Matching", "Kyiv", "Podil", 120, 4.7, Set.of("wifi", "pool"));
+    HotelRecord wrongLocation =
+        hotel("Wrong location", "Lviv", "Center", 120, 4.7, Set.of("wifi", "pool"));
+    HotelRecord tooCheap = hotel("Too cheap", "Kyiv", "Podil", 80, 4.7, Set.of("wifi", "pool"));
+    HotelRecord lowRated = hotel("Low rated", "Kyiv", "Podil", 120, 3.2, Set.of("wifi", "pool"));
+    HotelRecord missingAmenity =
+        hotel("Missing amenity", "Kyiv", "Podil", 120, 4.7, Set.of("wifi"));
     repository.add(matching);
-    repository.add(hotel("Wrong location", "Lviv", "Center", 120, 4.7, Set.of("wifi", "pool")));
-    repository.add(hotel("Too cheap", "Kyiv", "Podil", 80, 4.7, Set.of("wifi", "pool")));
-    repository.add(hotel("Low rated", "Kyiv", "Podil", 120, 3.2, Set.of("wifi", "pool")));
-    repository.add(hotel("Missing amenity", "Kyiv", "Podil", 120, 4.7, Set.of("wifi")));
+    repository.add(wrongLocation);
+    repository.add(tooCheap);
+    repository.add(lowRated);
+    repository.add(missingAmenity);
+    addRoom(matching, "101", Set.of("wifi", "pool"));
+    addRoom(wrongLocation, "101", Set.of("wifi", "pool"));
+    addRoom(tooCheap, "101", Set.of("wifi", "pool"));
+    addRoom(lowRated, "101", Set.of("wifi", "pool"));
+    addRoom(missingAmenity, "101", Set.of("wifi"));
     HotelSearchCriteria criteria =
         criteria(
             " KYIV ",
@@ -111,8 +150,8 @@ class HotelRepositoryImplTest {
             Set.of(),
             0,
             10,
-            HotelSortBy.PricePerNight,
-            SortOrder.Asc);
+            HotelSortBy.PRICE_PER_NIGHT,
+            SortOrder.ASC);
 
     assertEquals(List.of(second), repository.search(criteria, 1, 1));
   }
@@ -120,22 +159,23 @@ class HotelRepositoryImplTest {
   @ParameterizedTest
   @MethodSource("sortingCases")
   void searchSortsByRequestedFieldAndOrder(HotelSortBy sortBy, SortOrder order) {
-    HotelRecord low = hotel("Low price and rating", "Kyiv", "Podil", 100, 3.0, Set.of());
-    HotelRecord high = hotel("High price and rating", "Kyiv", "Podil", 200, 5.0, Set.of());
+    // TP-16: price order and rating order differ, so sorting by the wrong field fails the test
+    HotelRecord low = hotel("Low price, high rating", "Kyiv", "Podil", 100, 5.0, Set.of());
+    HotelRecord high = hotel("High price, low rating", "Kyiv", "Podil", 200, 3.0, Set.of());
 
     repository.add(low);
     repository.add(high);
 
     Comparator<HotelRecord> comparator =
         switch (sortBy) {
-          case Rating -> Comparator.comparingDouble(HotelRecord::rating);
-          case PricePerNight -> Comparator.comparing(HotelRecord::pricePerNight);
+          case RATING -> Comparator.comparingDouble(HotelRecord::rating);
+          case PRICE_PER_NIGHT -> Comparator.comparing(HotelRecord::pricePerNight);
         };
 
     comparator =
         switch (order) {
-          case Desc -> comparator.reversed();
-          case Asc -> comparator;
+          case DESC -> comparator.reversed();
+          case ASC -> comparator;
         };
 
     List<String> expected = Stream.of(low, high).sorted(comparator).map(HotelRecord::name).toList();
@@ -150,10 +190,10 @@ class HotelRepositoryImplTest {
 
   private static Stream<org.junit.jupiter.params.provider.Arguments> sortingCases() {
     return Stream.of(
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PricePerNight, SortOrder.Asc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PricePerNight, SortOrder.Desc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.Rating, SortOrder.Asc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.Rating, SortOrder.Desc));
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PRICE_PER_NIGHT, SortOrder.ASC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PRICE_PER_NIGHT, SortOrder.DESC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.RATING, SortOrder.ASC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.RATING, SortOrder.DESC));
   }
 
   @Test
@@ -186,6 +226,29 @@ class HotelRepositoryImplTest {
         "https://example.com/hotel.jpg",
         BigDecimal.valueOf(price),
         rating,
+        amenities);
+  }
+
+  private void addRoom(HotelRecord hotel, String roomNumber, Set<String> amenities) {
+    roomRepository.create(
+        hotel.id(),
+        new CreateRoomCommand(
+            UUID.randomUUID(),
+            roomNumber,
+            RoomType.DOUBLE,
+            Money.of(100, "USD"),
+            RoomStatus.ACTIVE,
+            amenities));
+  }
+
+  private static HotelRecord withAmenities(HotelRecord hotel, Set<String> amenities) {
+    return new HotelRecord(
+        hotel.id(),
+        hotel.name(),
+        hotel.address(),
+        hotel.pictureUrl(),
+        hotel.pricePerNight(),
+        hotel.rating(),
         amenities);
   }
 }
