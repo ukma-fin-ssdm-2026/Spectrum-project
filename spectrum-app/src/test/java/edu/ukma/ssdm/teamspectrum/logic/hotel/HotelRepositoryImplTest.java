@@ -229,6 +229,8 @@ class HotelRepositoryImplTest {
         amenities);
   }
 
+  // The hotel price is the lowest active room price in UAH (V5 migration), so the room gets the
+  // price the test expects for the hotel.
   private void addRoom(HotelRecord hotel, String roomNumber, Set<String> amenities) {
     roomRepository.create(
         hotel.id(),
@@ -236,7 +238,7 @@ class HotelRepositoryImplTest {
             UUID.randomUUID(),
             roomNumber,
             RoomType.DOUBLE,
-            Money.of(100, "USD"),
+            Money.of(hotel.pricePerNight(), "UAH"),
             RoomStatus.ACTIVE,
             amenities));
   }
