@@ -18,12 +18,14 @@ function el(tag, attrs = {}, ...children) {
     if (value === undefined || value === null || value === false) continue;
     if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else if (key === "class") node.className = value;
+    else if (key === "value" && tag === "input") node.value = value;
     else node.setAttribute(key, value === true ? "" : value);
   }
   for (const child of children.flat()) {
     if (child === null || child === undefined || child === false) continue;
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
+  if (tag === "form") node.noValidate = true;
   return node;
 }
 
@@ -54,7 +56,7 @@ class ApiError extends Error {
 }
 
 async function api(method, path, body) {
-  const options = { method, headers: {} };
+  const options = { method, headers: { "Accept-Language": "uk" } };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -114,11 +116,66 @@ function showFormError(form, error) {
   alert.textContent = [errorText(error), ...unmatched].join(" ");
 }
 
+const datePattern = "\\d{2}\\.\\d{2}\\.\\d{4}";
+
+/** "2027-06-15" -> "15.06.2027" */
+const isoToUa = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join(".") : iso || "");
+/** "15.06.2027" -> "2027-06-15"; anything else is sent as typed, so the server reports it */
+const uaToIso = (ua) => (/^\d{2}\.\d{2}\.\d{4}$/.test(ua) ? ua.split(".").reverse().join("-") : ua);
+
+function dateInput(name, isoValue, attrs = {}) {
+  return el("input", {
+    name, value: isoToUa(isoValue), placeholder: "дд.мм.рррр", inputmode: "numeric",
+    pattern: datePattern, maxlength: 10, autocomplete: "off", "data-date": true, ...attrs,
+  });
+}
+
 function formValues(form) {
   const values = {};
-  for (const [key, value] of new FormData(form).entries()) values[key] = value.trim();
+  for (const [key, value] of new FormData(form).entries()) {
+    const input = form.elements[key];
+    values[key] = input && input.dataset && "date" in input.dataset ? uaToIso(value.trim()) : value.trim();
+  }
   return values;
 }
+
+/** Ukrainian messages for the HTML constraints of an input (ValidityState). */
+function validityMessage(input) {
+  const v = input.validity;
+  if (v.valueMissing) return "Заповніть це поле.";
+  if (v.typeMismatch && input.type === "email") return "Введіть коректну адресу електронної пошти.";
+  if (v.patternMismatch && "date" in input.dataset) return "Дата у форматі дд.мм.рррр.";
+  if (v.patternMismatch) return "Невірний формат.";
+  if (v.tooShort) return `Щонайменше ${input.minLength} символів.`;
+  if (v.tooLong) return `Не більше ${input.maxLength} символів.`;
+  if (v.rangeUnderflow) return `Значення не менше ${input.min}.`;
+  if (v.rangeOverflow) return `Значення не більше ${input.max}.`;
+  if (v.stepMismatch || v.badInput) return "Введіть коректне число.";
+  return "Перевірте значення.";
+}
+
+/** Checks a form before it is sent; shows messages next to fields. Returns true if valid. */
+function validateForm(form) {
+  form.querySelectorAll(".field-error").forEach((n) => n.remove());
+  form.querySelectorAll(".invalid").forEach((n) => n.classList.remove("invalid"));
+  let first = null;
+  for (const input of form.querySelectorAll("input, select")) {
+    if (input.checkValidity()) continue;
+    input.classList.add("invalid");
+    input.closest("label").append(el("span", { class: "field-error" }, validityMessage(input)));
+    first = first || input;
+  }
+  if (first) first.focus();
+  return !first;
+}
+
+// runs before every form's own submit handler
+document.addEventListener("submit", (event) => {
+  if (!validateForm(event.target)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
 
 const numberOrNull = (value) => (value === "" || value === undefined ? null : Number(value));
 const listOrEmpty = (value) => value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -185,7 +242,9 @@ async function detectBookingApi() {
 
 function renderNav() {
   const route = location.hash || "#/";
-  const link = (href, text) => el("a", { href, class: route === href ? "active" : null }, text);
+  const current = route.split("?")[0];
+  const link = (href, text) =>
+    el("a", { href, class: current === href ? "nav-button active" : "nav-button", "aria-current": current === href ? "page" : null }, text);
   const items = [link("#/", "Готелі")];
   if (state.user && state.bookingApi) items.push(link("#/bookings", "Мої бронювання"));
   if (isStaff()) items.push(link("#/hotels/new", "Новий готель"));
@@ -193,7 +252,7 @@ function renderNav() {
   if (state.user) {
     items.push(el("span", { class: "user" }, state.user.email,
       el("span", { class: "badge" }, state.user.role)));
-    items.push(el("button", { class: "secondary", type: "button", onclick: logout }, "Вийти"));
+    items.push(el("button", { class: "nav-button", type: "button", onclick: logout }, "Вийти"));
   } else {
     items.push(link("#/login", "Увійти"), link("#/register", "Реєстрація"));
   }
@@ -239,14 +298,15 @@ function hotelCard(hotel) {
       el("span", { class: "muted" }, [a.city, a.district, a.street, a.buildingNumber].filter(Boolean).join(", ")),
       el("span", { class: "price" }, `${money(hotel.pricePerNight)} / ніч`),
       el("span", {}, `★ ${Number(hotel.rating || 0).toFixed(1)}`),
-      el("div", { class: "chips" }, (hotel.amenities || []).map((x) => el("span", { class: "chip" }, x)))));
+      el("div", { class: "chips" }, (hotel.amenities || []).map((x) => el("span", { class: "chip" }, x))),
+      el("a", { class: "button card-action", href: `#/hotels/${hotel.hotelId}` }, "Переглянути кімнати")));
 }
 
 function hotelsPage(params) {
   const form = el("form", { class: "grid panel", "aria-label": "Пошук готелів" },
     field("Місто або район", input("location", { value: params.get("location") || "", placeholder: "Kyiv" })),
-    field("Заїзд", input("checkIn", { type: "date", value: params.get("checkIn") || "" })),
-    field("Виїзд", input("checkOut", { type: "date", value: params.get("checkOut") || "" })),
+    field("Заїзд", dateInput("checkIn", params.get("checkIn"))),
+    field("Виїзд", dateInput("checkOut", params.get("checkOut"))),
     field("Ціна від", input("minPrice", { type: "number", min: 0, step: "0.01", value: params.get("minPrice") || "" })),
     field("Ціна до", input("maxPrice", { type: "number", min: 0, step: "0.01", value: params.get("maxPrice") || "" })),
     field("Рейтинг від", input("minRating", { type: "number", min: 0, max: 5, step: "0.1", value: params.get("minRating") || "" })),
@@ -322,8 +382,8 @@ function roomForm(hotelId, room, onSaved) {
 
 function bookingForm(hotelId, room, checkIn, checkOut) {
   const form = el("form", { class: "actions", "aria-label": `Бронювання кімнати ${room.roomNumber}` },
-    field("Заїзд", input("checkIn", { type: "date", value: checkIn || "", required: true })),
-    field("Виїзд", input("checkOut", { type: "date", value: checkOut || "", required: true })),
+    field("Заїзд", dateInput("checkIn", checkIn, { required: true })),
+    field("Виїзд", dateInput("checkOut", checkOut, { required: true })),
     submitButton("Забронювати"));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -373,8 +433,8 @@ async function hotelPage(hotelId, params) {
     sortOrder: params.get("sortOrder") || "ASC", page: Number(params.get("page") || 0),
   };
   const filterForm = el("form", { class: "grid panel", "aria-label": "Фільтр кімнат" },
-    field("Заїзд", input("checkIn", { type: "date", value: filters.checkIn })),
-    field("Виїзд", input("checkOut", { type: "date", value: filters.checkOut })),
+    field("Заїзд", dateInput("checkIn", filters.checkIn)),
+    field("Виїзд", dateInput("checkOut", filters.checkOut)),
     field("Тип", select("roomType", [["", "будь-який"], ["SINGLE", "Одномісна"], ["DOUBLE", "Двомісна"], ["SUITE", "Люкс"]], filters.roomType)),
     field("Сортувати за", select("sortBy", [["ROOM_NUMBER", "номером"], ["PRICE_PER_NIGHT", "ціною"]], filters.sortBy)),
     field("Порядок", select("sortOrder", [["ASC", "зростання"], ["DESC", "спадання"]], filters.sortOrder)),
@@ -537,7 +597,7 @@ async function bookingsPage() {
     const rows = items.map((b) => el("tr", {},
       el("td", {}, b.hotelName || b.hotelId || "—"),
       el("td", {}, b.roomNumber || b.roomId || "—"),
-      el("td", {}, `${b.checkIn} — ${b.checkOut}`),
+      el("td", {}, `${isoToUa(b.checkIn)} — ${isoToUa(b.checkOut)}`),
       el("td", {}, b.status || "—"),
       el("td", {}, state.bookingApi.item && b.status !== "CANCELLED" ? el("button", {
         type: "button", class: "secondary",
