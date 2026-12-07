@@ -61,9 +61,11 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 
 ### Web client:
 
-The web client is served by the application itself, so it runs wherever the API runs:
-`http://localhost:8080/` locally. It is plain HTML, CSS and JavaScript without a build step, in
-[`spectrum-app/src/main/resources/META-INF/resources`](spectrum-app/src/main/resources/META-INF/resources).
+The web client is a React app (Vite, TypeScript) in
+[`spectrum-app/src/main/webui`](spectrum-app/src/main/webui). The Maven build downloads Node,
+builds the client into `target/classes/META-INF/resources` and runs its tests, so the
+application serves it from `/` (`http://localhost:8080/` locally) and it is deployed together
+with the API.
 
 - **Everyone:** hotel search with filters, sorting and pages; hotel page with its rooms.
 - **Accounts:** registration and login; worker registration from an invitation link
@@ -72,15 +74,23 @@ The web client is served by the application itself, so it runs wherever the API 
 - **Worker and admin:** create a hotel, add and edit rooms. **Admin:** create worker invitations.
 - **Bookings:** the client turns booking on by itself when the OpenAPI spec has a
   `/v1/api/bookings` collection with `POST`.
+- Forms are checked in Ukrainian before sending, and API validation errors are shown next to
+  the fields. Dates are typed as `дд.мм.рррр`.
+
+Development with hot reload: run the API (`./mvnw quarkus:dev`), then in `src/main/webui` run
+`npm install` and `npm run dev` and open `http://localhost:5173`; Vite proxies `/v1` and
+`/api-docs` to port 8080. Client tests: `npm test`. To skip the client in a Maven build, add
+`-Dskip.npm -Dskip.installnodenpm`.
 
 To log in as an administrator locally, start the app with `BOOTSTRAP_ADMIN_ENABLED=true`,
 `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`; the account is created at startup.
 Invitation links use `WORKER_REGISTRATION_URL` (default
 `http://localhost:8080/register/worker/`); keep the trailing slash.
 
-AI usage: the web client and the session endpoint were drafted with an LLM (Claude Code) and
-checked by hand in the browser (search, sorting, login as admin, client and worker, invitation,
-hotel and room creation, validation errors, phone width).
+AI usage: the web client, its tests and the session endpoint were drafted with an LLM
+(Claude Code); the client tests and the backend tests run in the Maven build, and the flows
+were checked by hand in the browser (search, sorting, login as admin, client and worker,
+invitation, hotel and room creation, validation errors).
 
 ### Testing:
 
