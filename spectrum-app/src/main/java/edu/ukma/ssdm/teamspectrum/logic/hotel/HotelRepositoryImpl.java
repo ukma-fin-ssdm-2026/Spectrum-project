@@ -5,12 +5,14 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
+import static edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.CURRENCY;
 
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
-import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.HotelsRecord;
+import edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DBUtils;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.DatabaseTimeoutPredicate;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import io.smallrye.faulttolerance.api.RetryWhen;
@@ -30,24 +32,32 @@ import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record;
+import org.jooq.SelectJoinStep;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
+import org.jooq.impl.SQLDataType;
 
 @ApplicationScoped
 public class HotelRepositoryImpl implements HotelRepository {
+  private static final Field<BigDecimal> CATALOG_PRICE =
+      DSL.field(DSL.name("catalog_price"), SQLDataType.NUMERIC);
 
   private final DSLContext dsl;
   private final DbConfig config;
   private final Clock clock;
+  private final CatalogExchangeRates exchangeRates;
 
   @Inject
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP2",
       justification = "DSLContext is an intentionally shared injected database dependency.")
-  public HotelRepositoryImpl(DSLContext dsl, DbConfig config, Clock clock) {
+  public HotelRepositoryImpl(
+      DSLContext dsl, DbConfig config, Clock clock, CatalogExchangeRates exchangeRates) {
     this.dsl = dsl;
     this.config = config;
     this.clock = clock;
+    this.exchangeRates = exchangeRates;
   }
 
   @Override
@@ -55,15 +65,21 @@ public class HotelRepositoryImpl implements HotelRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public List<HotelRecord> search(HotelSearchCriteria criteria, int offset, int limit) {
-    return search(dsl, criteria, offset, limit, clock.instant());
+    return search(
+        dsl, criteria, offset, limit, clock.instant(), roomPriceInCatalog(DSL.noCondition()));
   }
 
   private List<HotelRecord> search(
-      DSLContext context, HotelSearchCriteria criteria, int offset, int limit, Instant now) {
+      DSLContext context,
+      HotelSearchCriteria criteria,
+      int offset,
+      int limit,
+      Instant now,
+      Field<BigDecimal> roomPrice) {
+    var startingPrice = startingPrice(roomPrice);
     var rows =
-        context
-            .selectFrom(HOTELS)
-            .where(matching(criteria, now))
+        selectHotels(context, startingPrice)
+            .where(matching(criteria, now, roomPrice, startingPrice))
             .orderBy(sortField(criteria))
             .offset(offset)
             .limit(limit)
@@ -72,8 +88,9 @@ public class HotelRepositoryImpl implements HotelRepository {
     if (rows.isEmpty()) {
       return List.of();
     }
-    var ids = rows.stream().map(HotelsRecord::getId).collect(Collectors.toSet());
-    return toHotels(rows, fetchAmenities(context, ids));
+    var ids = rows.stream().map(row -> row.get(HOTELS.ID)).collect(Collectors.toSet());
+    var amenities = fetchAmenities(context, ids);
+    return rows.stream().map(row -> toHotel(row, amenities.get(row.get(HOTELS.ID)))).toList();
   }
 
   @Override
@@ -81,13 +98,19 @@ public class HotelRepositoryImpl implements HotelRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public long count(HotelSearchCriteria criteria) {
-    return count(dsl, criteria, clock.instant());
+    var roomPrice =
+        criteria.minPrice() == null && criteria.maxPrice() == null
+            ? DSL.castNull(SQLDataType.NUMERIC)
+            : roomPriceInCatalog(DSL.noCondition());
+    return count(dsl, criteria, clock.instant(), roomPrice);
   }
 
-  private long count(DSLContext context, HotelSearchCriteria criteria, Instant now) {
+  private long count(
+      DSLContext context, HotelSearchCriteria criteria, Instant now, Field<BigDecimal> roomPrice) {
     return context
         .selectCount()
-        .from(context.selectFrom(HOTELS).where(matching(criteria, now)).asTable())
+        .from(HOTELS)
+        .where(matching(criteria, now, roomPrice, startingPrice(roomPrice)))
         .queryTimeout(config.queryTimeoutSeconds())
         .fetchOptional(0, Long.class)
         .orElse(0L);
@@ -98,13 +121,15 @@ public class HotelRepositoryImpl implements HotelRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public HotelSearchPage findPage(HotelSearchCriteria criteria, int offset, int limit) {
+    var roomPrice = roomPriceInCatalog(DSL.noCondition());
     Instant now = clock.instant();
     return dsl.transactionResult(
         configuration -> {
           DSLContext tx = DSL.using(configuration);
           DBUtils.setTransactionTimeout(tx, config.transactionTimeout());
           return new HotelSearchPage(
-              search(tx, criteria, offset, limit, now), count(tx, criteria, now));
+              search(tx, criteria, offset, limit, now, roomPrice),
+              count(tx, criteria, now, roomPrice));
         },
         org.jooq.Isolation.REPEATABLE_READ);
   }
@@ -114,7 +139,8 @@ public class HotelRepositoryImpl implements HotelRepository {
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public Optional<HotelRecord> findById(UUID id) {
-    return dsl.selectFrom(HOTELS)
+    var roomPrice = roomPriceInCatalog(ROOMS.HOTEL_ID.eq(id));
+    return selectHotels(dsl, startingPrice(roomPrice))
         .where(HOTELS.ID.eq(id))
         .queryTimeout(config.queryTimeoutSeconds())
         .fetchOptional(record -> toHotel(record, fetchAmenities(id)));
@@ -128,10 +154,42 @@ public class HotelRepositoryImpl implements HotelRepository {
     if (name == null) {
       return Optional.empty();
     }
-    return dsl.selectFrom(HOTELS)
-        .where(DSL.lower(HOTELS.NAME).eq(name.trim().toLowerCase()))
+    Condition hotelMatches = DSL.lower(HOTELS.NAME).eq(name.trim().toLowerCase());
+    var roomPrice =
+        roomPriceInCatalog(
+            ROOMS.HOTEL_ID.in(dsl.select(HOTELS.ID).from(HOTELS).where(hotelMatches)));
+    return selectHotels(dsl, startingPrice(roomPrice))
+        .where(hotelMatches)
         .queryTimeout(config.queryTimeoutSeconds())
-        .fetchOptional(record -> toHotel(record, fetchAmenities(record.getId())));
+        .fetchOptional(record -> toHotel(record, fetchAmenities(record.get(HOTELS.ID))));
+  }
+
+  private static SelectJoinStep<Record> selectHotels(
+      DSLContext context, Field<BigDecimal> startingPrice) {
+    return context.select(HOTELS.fields()).select(startingPrice.as(CATALOG_PRICE)).from(HOTELS);
+  }
+
+  private Field<BigDecimal> roomPriceInCatalog(Condition scope) {
+    var currencies =
+        dsl.selectDistinct(ROOMS.CURRENCY)
+            .from(ROOMS)
+            .where(scope)
+            .and(ROOMS.ROOM_STATUS.eq(RoomStatus.ACTIVE))
+            .and(ROOMS.CURRENCY.ne(CURRENCY))
+            .queryTimeout(config.queryTimeoutSeconds())
+            .fetch(ROOMS.CURRENCY);
+    var rate = DSL.choose(ROOMS.CURRENCY).when(CURRENCY, BigDecimal.ONE);
+    exchangeRates.ratesFor(currencies).forEach(rate::when);
+    return ROOMS.PRICE_PER_NIGHT.mul(rate.otherwise(DSL.castNull(SQLDataType.NUMERIC)));
+  }
+
+  private static Field<BigDecimal> startingPrice(Field<BigDecimal> roomPrice) {
+    // A room with a missing exchange rate could be the cheapest.
+    return DSL.field(
+        DSL.select(DSL.when(DSL.count(roomPrice).eq(DSL.count()), DSL.min(roomPrice)))
+            .from(ROOMS)
+            .where(ROOMS.HOTEL_ID.eq(HOTELS.ID))
+            .and(ROOMS.ROOM_STATUS.eq(RoomStatus.ACTIVE)));
   }
 
   public boolean lockHotelForRoomMutation(DSLContext tx, UUID hotelId) {
@@ -142,15 +200,6 @@ public class HotelRepositoryImpl implements HotelRepository {
         .queryTimeout(config.queryTimeoutSeconds())
         .fetchOptional()
         .isPresent();
-  }
-
-  public void lowerHotelPrice(DSLContext tx, UUID hotelId, BigDecimal roomPrice) {
-    tx.update(HOTELS)
-        .set(HOTELS.PRICE_PER_NIGHT, roomPrice)
-        .where(HOTELS.ID.eq(hotelId))
-        .and(HOTELS.PRICE_PER_NIGHT.isNull().or(HOTELS.PRICE_PER_NIGHT.gt(roomPrice)))
-        .queryTimeout(config.queryTimeoutSeconds())
-        .execute();
   }
 
   /** Lock booking settings while a booking transaction checks and changes inventory. */
@@ -190,7 +239,6 @@ public class HotelRepositoryImpl implements HotelRepository {
               .set(HOTELS.STREET, hotel.address().street())
               .set(HOTELS.BUILDING_NUMBER, hotel.address().buildingNumber())
               .set(HOTELS.PICTURE_URL, hotel.pictureUrl())
-              .set(HOTELS.PRICE_PER_NIGHT, hotel.pricePerNight())
               .set(HOTELS.RATING, hotel.rating())
               .onConflictDoNothing()
               .returning()
@@ -237,7 +285,11 @@ public class HotelRepositoryImpl implements HotelRepository {
         .collect(Collectors.toSet());
   }
 
-  private static Condition matching(HotelSearchCriteria criteria, Instant now) {
+  private static Condition matching(
+      HotelSearchCriteria criteria,
+      Instant now,
+      Field<BigDecimal> roomPrice,
+      Field<BigDecimal> startingPrice) {
     Condition condition = DSL.trueCondition();
     if (criteria.location() != null) {
       String location = criteria.location().trim().toLowerCase();
@@ -246,10 +298,10 @@ public class HotelRepositoryImpl implements HotelRepository {
               DSL.lower(HOTELS.CITY).eq(location).or(DSL.lower(HOTELS.DISTRICT).eq(location)));
     }
     if (criteria.checkIn() == null && criteria.minPrice() != null) {
-      condition = condition.and(HOTELS.PRICE_PER_NIGHT.ge(criteria.minPrice()));
+      condition = condition.and(startingPrice.ge(criteria.minPrice()));
     }
     if (criteria.checkIn() == null && criteria.maxPrice() != null) {
-      condition = condition.and(HOTELS.PRICE_PER_NIGHT.le(criteria.maxPrice()));
+      condition = condition.and(startingPrice.le(criteria.maxPrice()));
     }
     if (criteria.minRating() != null) {
       condition = condition.and(HOTELS.RATING.ge(criteria.minRating()));
@@ -262,16 +314,16 @@ public class HotelRepositoryImpl implements HotelRepository {
           ROOMS
               .HOTEL_ID
               .eq(HOTELS.ID)
-              .and(ROOMS.ROOM_STATUS.eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus.ACTIVE))
+              .and(ROOMS.ROOM_STATUS.eq(RoomStatus.ACTIVE))
               .and(
                   BookingAvailability.blocking(
                           ROOMS.ID, criteria.checkIn(), criteria.checkOut(), now)
                       .not());
       if (criteria.minPrice() != null) {
-        roomMatches = roomMatches.and(ROOMS.PRICE_PER_NIGHT.ge(criteria.minPrice()));
+        roomMatches = roomMatches.and(roomPrice.ge(criteria.minPrice()));
       }
       if (criteria.maxPrice() != null) {
-        roomMatches = roomMatches.and(ROOMS.PRICE_PER_NIGHT.le(criteria.maxPrice()));
+        roomMatches = roomMatches.and(roomPrice.le(criteria.maxPrice()));
       }
       if (!criteria.amenities().isEmpty()) {
         roomMatches =
@@ -311,39 +363,32 @@ public class HotelRepositoryImpl implements HotelRepository {
   private static Field<?> sortField(HotelSortBy sortBy) {
     return switch (sortBy) {
       case RATING -> HOTELS.RATING;
-      case PRICE_PER_NIGHT -> HOTELS.PRICE_PER_NIGHT;
+      case PRICE_PER_NIGHT -> CATALOG_PRICE;
       case null -> HOTELS.RATING;
     };
   }
 
   private static SortField<?> sortField(HotelSearchCriteria criteria) {
     Field<?> field = sortField(criteria.sortBy());
-    return switch (criteria.order()) {
-      case DESC -> field.desc();
-      case ASC -> field.asc();
-      case null -> field.desc();
-    };
+    SortField<?> sort =
+        switch (criteria.order()) {
+          case DESC -> field.desc();
+          case ASC -> field.asc();
+          case null -> field.desc();
+        };
+    return criteria.sortBy() == HotelSortBy.PRICE_PER_NIGHT ? sort.nullsLast() : sort;
   }
 
-  private static HotelRecord toHotel(HotelsRecord hotel, Set<String> amenities) {
+  private static HotelRecord toHotel(Record row, Set<String> amenities) {
+    var hotel = row.into(HOTELS);
     return new HotelRecord(
         hotel.getId(),
         hotel.getName(),
         new HotelAddress(
             hotel.getCity(), hotel.getDistrict(), hotel.getStreet(), hotel.getBuildingNumber()),
         hotel.getPictureUrl(),
-        hotel.getPricePerNight(),
+        row.get(CATALOG_PRICE),
         hotel.getRating(),
         amenities != null ? amenities : Set.of());
-  }
-
-  private static List<HotelRecord> toHotels(
-      List<HotelsRecord> records, Map<UUID, Set<String>> amenitiesByHotel) {
-    if (records.isEmpty()) {
-      return List.of();
-    }
-    return records.stream()
-        .map(hotel -> toHotel(hotel, amenitiesByHotel.get(hotel.getId())))
-        .toList();
   }
 }

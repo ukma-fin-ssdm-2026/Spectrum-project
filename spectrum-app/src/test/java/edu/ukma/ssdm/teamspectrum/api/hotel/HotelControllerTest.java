@@ -3,6 +3,7 @@ package edu.ukma.ssdm.teamspectrum.api.hotel;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -83,6 +84,7 @@ class HotelControllerTest {
         .then()
         .statusCode(200)
         .body("hotelId", equalTo(hotel.id().toString()))
+        .body("priceCurrency", equalTo("USD"))
         .body("name", equalTo("Grand Budapest"))
         .body("address.city", equalTo("Kyiv"));
   }
@@ -139,6 +141,8 @@ class HotelControllerTest {
         .post(hotelsPath)
         .then()
         .statusCode(201)
+        .body("pricePerNight", nullValue())
+        .body("priceCurrency", equalTo("USD"))
         .body("name", equalTo("Grand Budapest"));
   }
 

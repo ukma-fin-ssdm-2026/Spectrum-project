@@ -1,11 +1,11 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.api.hotel;
 
+import static edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.CURRENCY;
+
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRecord;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.math.BigDecimal;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +35,8 @@ public class HotelFactory {
         hotel.name(),
         addressFactory.create(hotel.address()),
         hotel.pictureUrl(),
-        Objects.requireNonNullElse(hotel.pricePerNight(), BigDecimal.ZERO),
+        hotel.pricePerNight(),
+        CURRENCY,
         hotel.rating(),
         hotel.amenities());
   }

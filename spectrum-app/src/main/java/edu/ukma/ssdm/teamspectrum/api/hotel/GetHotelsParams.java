@@ -32,12 +32,12 @@ public record GetHotelsParams(
         LocalDate checkOut,
     @QueryParam("minPrice")
         @DecimalMin("0.0")
-        @Parameter(example = minPriceExample)
+        @Parameter(description = "Minimum nightly rate in USD", example = minPriceExample)
         @Schema(examples = {minPriceExample})
         BigDecimal minPrice,
     @QueryParam("maxPrice")
         @DecimalMin("0.0")
-        @Parameter(example = maxPriceExample)
+        @Parameter(description = "Maximum nightly rate in USD", example = maxPriceExample)
         @Schema(examples = {maxPriceExample})
         BigDecimal maxPrice,
     @QueryParam("minRating")

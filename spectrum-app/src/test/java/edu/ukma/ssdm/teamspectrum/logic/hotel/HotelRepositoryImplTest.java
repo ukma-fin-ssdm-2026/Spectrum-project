@@ -6,17 +6,25 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.repository.RepositoryTestProfile;
+import edu.ukma.ssdm.teamspectrum.logic.currency.ExchangeRateClient;
+import edu.ukma.ssdm.teamspectrum.logic.currency.ExchangeRateException;
 import edu.ukma.ssdm.teamspectrum.logic.room.CreateRoomCommand;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomMutationResult;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomService;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomType;
+import edu.ukma.ssdm.teamspectrum.logic.room.UpdateRoomCommand;
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +47,7 @@ class HotelRepositoryImplTest {
   @Inject HotelRepository repository;
   @Inject RoomService roomService;
   @Inject DSLContext dsl;
+  @InjectMock ExchangeRateClient exchangeRates;
 
   @BeforeEach
   @AfterEach
@@ -138,6 +147,9 @@ class HotelRepositoryImplTest {
     repository.add(first);
     repository.add(second);
     repository.add(third);
+    addRoom(first, "101", Set.of());
+    addRoom(second, "101", Set.of());
+    addRoom(third, "101", Set.of());
     HotelSearchCriteria criteria =
         new HotelSearchCriteria(
             null,
@@ -165,6 +177,8 @@ class HotelRepositoryImplTest {
 
     repository.add(low);
     repository.add(high);
+    addRoom(low, "101", Set.of());
+    addRoom(high, "101", Set.of());
 
     Comparator<HotelRecord> comparator =
         switch (sortBy) {
@@ -186,6 +200,75 @@ class HotelRepositoryImplTest {
             .toList();
 
     assertEquals(expected, actual);
+  }
+
+  @Test
+  void convertsRoomRatesForHotelPricesAndFiltersAfterCurrencyChange() {
+    when(exchangeRates.fetchRate("EUR", "USD")).thenReturn(new BigDecimal("1.25"));
+    var hotel = hotel("Mixed rates", "Kyiv", "Podil", 100, 4.0, Set.of());
+    repository.add(hotel);
+    addRoom(hotel, "101", Set.of());
+    var foreignRoom =
+        new CreateRoomCommand(
+            UUID.randomUUID(),
+            "102",
+            RoomType.DOUBLE,
+            Money.of(90, "EUR"),
+            RoomStatus.ACTIVE,
+            Set.of());
+    assertInstanceOf(RoomMutationResult.Success.class, roomService.create(hotel.id(), foreignRoom));
+    assertEquals(
+        0,
+        repository
+            .findById(hotel.id())
+            .orElseThrow()
+            .pricePerNight()
+            .compareTo(BigDecimal.valueOf(100)));
+
+    var maximum = BigDecimal.valueOf(95);
+    var withoutDates = criteria(null, null, maximum, null, null, Set.of());
+    var checkIn = LocalDate.now().plusDays(1);
+    var withDates =
+        new HotelSearchCriteria(
+            null, checkIn, checkIn.plusDays(1), null, maximum, null, null, Set.of(), 0, 10);
+    assertEquals(0, repository.count(withoutDates));
+    assertEquals(0, repository.findPage(withDates, 0, 10).totalItems());
+
+    var newRate = new UpdateRoomCommand(null, null, Money.of(90, "USD"), null, null);
+    var updated =
+        assertInstanceOf(
+            RoomMutationResult.Success.class,
+            roomService.update(hotel.id(), foreignRoom.roomId(), newRate));
+    assertEquals("USD", updated.room().pricePerNight().getCurrency().getCurrencyCode());
+    assertEquals(
+        0,
+        repository
+            .findByName(hotel.name())
+            .orElseThrow()
+            .pricePerNight()
+            .compareTo(BigDecimal.valueOf(90)));
+    assertEquals(1, repository.count(withoutDates));
+    assertEquals(1, repository.findPage(withDates, 0, 10).totalItems());
+    verify(exchangeRates).fetchRate("EUR", "USD");
+  }
+
+  @Test
+  void reportsNoHotelPriceWhenAnActiveRoomCannotBeConverted() {
+    when(exchangeRates.fetchRate("GBP", "USD")).thenThrow(new ExchangeRateException("Unavailable"));
+    var hotel = hotel("Unknown minimum", "Kyiv", "Podil", 100, 4.0, Set.of());
+    repository.add(hotel);
+    addRoom(hotel, "101", Set.of());
+    var unquotedRoom =
+        new CreateRoomCommand(
+            UUID.randomUUID(),
+            "102",
+            RoomType.DOUBLE,
+            Money.of(90, "GBP"),
+            RoomStatus.ACTIVE,
+            Set.of());
+    assertInstanceOf(
+        RoomMutationResult.Success.class, roomService.create(hotel.id(), unquotedRoom));
+    assertNull(repository.findById(hotel.id()).orElseThrow().pricePerNight());
   }
 
   private static Stream<org.junit.jupiter.params.provider.Arguments> sortingCases() {

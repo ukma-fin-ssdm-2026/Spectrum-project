@@ -41,7 +41,7 @@ class HotelFactoryTest {
     assertEquals("Grand Budapest", mapped.name());
     assertEquals(logicAddress, mapped.address());
     assertNull(mapped.pricePerNight());
-    assertEquals(BigDecimal.ZERO, hotelFactory.create(mapped).pricePerNight());
+    assertNull(hotelFactory.create(mapped).pricePerNight());
     assertEquals(0, mapped.rating());
     assertEquals(Set.of(), mapped.amenities());
     verify(addressFactory).create(apiAddress);
@@ -70,6 +70,7 @@ class HotelFactoryTest {
     assertEquals(apiAddress, mapped.address());
     assertEquals("hotel.png", mapped.pictureUrl());
     assertEquals(new BigDecimal("125.50"), mapped.pricePerNight());
+    assertEquals("USD", mapped.priceCurrency());
     assertEquals(4.7, mapped.rating());
     assertEquals(Set.of("wifi", "parking"), mapped.amenities());
     verify(addressFactory).create(logicAddress);

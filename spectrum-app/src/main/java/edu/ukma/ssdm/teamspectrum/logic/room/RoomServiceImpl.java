@@ -9,7 +9,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.EnumMap;
 import java.util.List;
@@ -61,7 +60,7 @@ public class RoomServiceImpl implements RoomService {
 
     var room = inserted.orElseThrow();
     insertAmenities(tx, room, request.amenities());
-    return recordPriceAndComplete(tx, room, request.amenities());
+    return new RoomMutationResult.Success(room.withAmenities(request.amenities()));
   }
 
   @Override
@@ -114,14 +113,7 @@ public class RoomServiceImpl implements RoomService {
       repository.deleteRoomAmenities(tx, roomId, hotelId);
       insertAmenities(tx, updated, amenities);
     }
-    return recordPriceAndComplete(tx, updated, amenities);
-  }
-
-  private RoomMutationResult recordPriceAndComplete(
-      DSLContext tx, RoomRecord room, Set<String> amenities) {
-    hotels.lowerHotelPrice(
-        tx, room.hotelId(), room.pricePerNight().getNumber().numberValueExact(BigDecimal.class));
-    return new RoomMutationResult.Success(room.withAmenities(amenities));
+    return new RoomMutationResult.Success(updated.withAmenities(amenities));
   }
 
   private void insertAmenities(DSLContext tx, RoomRecord room, Set<String> names) {

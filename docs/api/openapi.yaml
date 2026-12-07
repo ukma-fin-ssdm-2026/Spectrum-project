@@ -309,9 +309,18 @@ components:
           examples:
           - https://example.com/hotels/grand-budapest.jpg
         pricePerNight:
-          type: number
+          type:
+          - number
+          - "null"
+          description: "Lowest active room rate in USD, or null when unavailable"
           examples:
           - 145.00
+        priceCurrency:
+          type: string
+          examples:
+          - USD
+          enum:
+          - USD
         rating:
           type: number
           format: double
@@ -863,7 +872,8 @@ paths:
           - Kyiv
           minLength: 2
           maxLength: 100
-      - example: 300.00
+      - description: Maximum nightly rate in USD
+        example: 300.00
         name: maxPrice
         in: query
         schema:
@@ -881,7 +891,8 @@ paths:
           - 5.0
           maximum: 5.0
           minimum: 0.0
-      - example: 100.00
+      - description: Minimum nightly rate in USD
+        example: 100.00
         name: minPrice
         in: query
         schema:

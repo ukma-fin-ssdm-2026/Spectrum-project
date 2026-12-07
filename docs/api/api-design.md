@@ -29,7 +29,11 @@ fields:
   `buildingNumber` (integer from 1 to 100)
 - Response-only fields: `pictureUrl`, `rating` (0–5), and `amenities`
 - Hotel amenities are aggregated from the amenities on its rooms. Hotel creation accepts only
-  `name` and `address`. `pricePerNight` is planned to be aggregated from rooms too.
+  `name` and `address`. Hotel responses expose `pricePerNight` as the lowest nightly rate
+  among active rooms and `priceCurrency` as `USD`. When there are no active rooms or
+  any active room lacks a conversion rate, `pricePerNight` is `null`. Display it as
+  “Price unavailable.” Hotel price filters and sorting use USD. The service caches
+  successful exchange-rate quotes for one hour.
 
 ### Room
 
@@ -39,6 +43,7 @@ fields:
   `amenities`
 - `pricePerNight` is an object containing a positive `amount` (at most 1,000,000,000) and a
   supported three-character ISO 4217 `currency` code
+- On room updates, `pricePerNight` can supply a new amount and currency.
 - Room numbers are unique within a hotel. Room creation and updates can include up to 20 unique
   amenities, each 2–40 characters long.
 

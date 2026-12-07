@@ -83,7 +83,7 @@ class RoomRepositoryTest {
   }
 
   @Test
-  void roomMutationsSetAndOnlyLowerHotelPrice() {
+  void hotelPriceFollowsTheLowestActiveRoomRate() {
     var hotel = hotel(null);
     hotelRepository.add(hotel);
     assertNull(hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
@@ -108,6 +108,26 @@ class RoomRepositoryTest {
     assertInstanceOf(
         RoomMutationResult.Success.class,
         service.update(hotel.id(), cheaperRoom.roomId(), higherPrice));
+    assertEquals(PRICE_150, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var deactivate = new UpdateRoomCommand(null, null, null, RoomStatus.INACTIVE, null);
+    assertInstanceOf(
+        RoomMutationResult.Success.class,
+        service.update(hotel.id(), firstRoom.roomId(), deactivate));
+    assertEquals(PRICE_200, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+    assertInstanceOf(
+        RoomMutationResult.Success.class,
+        service.update(hotel.id(), cheaperRoom.roomId(), deactivate));
+    assertNull(hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+
+    var inactiveRoom =
+        room(ROOM_NUMBER_201, RoomType.SINGLE, PRICE_100, RoomStatus.INACTIVE, NO_AMENITIES);
+    assertInstanceOf(RoomMutationResult.Success.class, service.create(hotel.id(), inactiveRoom));
+    assertNull(hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
+    var reactivate = new UpdateRoomCommand(null, null, null, RoomStatus.ACTIVE, null);
+    assertInstanceOf(
+        RoomMutationResult.Success.class,
+        service.update(hotel.id(), inactiveRoom.roomId(), reactivate));
     assertEquals(PRICE_100, hotelRepository.findById(hotel.id()).orElseThrow().pricePerNight());
   }
 
