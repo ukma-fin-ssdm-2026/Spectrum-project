@@ -15,5 +15,5 @@ public interface BookingService {
   BookingPageResult findPage(
       BookingActor actor, BookingSearchCriteria criteria, int offset, int limit);
 
-  BookingExpirationResult expireDueBookings(int batchSize);
+  BookingExpirationResult expireDueBookings();
 }

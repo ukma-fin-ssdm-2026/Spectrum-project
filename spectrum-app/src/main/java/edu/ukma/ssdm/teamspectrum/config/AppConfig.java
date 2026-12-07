@@ -16,22 +16,13 @@ public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking) {
   }
 
   public record BookingConfig(
-      PositiveDuration lockTimeout,
-      PositiveDuration retryBudget,
-      int expirationBatchSize,
-      boolean expirationEnabled) {
+      PositiveDuration lockTimeout, PositiveDuration retryBudget, boolean expirationEnabled) {
     public BookingConfig {
       Objects.requireNonNull(lockTimeout, "Inventory lock timeout must not be null");
       Objects.requireNonNull(retryBudget, "Inventory retry budget must not be null");
-      if (lockTimeout.value().toMillis() < 1 || retryBudget.value().toMillis() < 1) {
-        throw new IllegalArgumentException("Inventory timeouts must be at least one millisecond");
-      }
       // Monotonic deadline arithmetic requires a representable positive nanosecond budget.
       if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0) {
         throw new ArithmeticException("Inventory retry budget exceeds the nanosecond range");
-      }
-      if (expirationBatchSize < 1) {
-        throw new IllegalArgumentException("Expiration batch size must be positive");
       }
     }
   }

@@ -55,8 +55,7 @@ class InventoryTransactionRetryTest {
               "app.db.retry.delay-millis", "1",
               "app.db.retry.jitter-millis", "0",
               "app.db.retry.max-delay-millis", "4",
-              "app.booking.retry-budget", "PT1S",
-              "app.booking.expiration-batch-size", "7"));
+              "app.booking.retry-budget", "PT1S"));
       return overrides;
     }
   }
@@ -161,7 +160,6 @@ class InventoryTransactionRetryTest {
   @Test
   void injectsTheSameValidatedBookingConfiguration() {
     assertSame(config.booking(), bookingConfig);
-    assertEquals(7, bookingConfig.expirationBatchSize());
     assertEquals(java.time.Duration.ofSeconds(1), bookingConfig.retryBudget().value());
   }
 

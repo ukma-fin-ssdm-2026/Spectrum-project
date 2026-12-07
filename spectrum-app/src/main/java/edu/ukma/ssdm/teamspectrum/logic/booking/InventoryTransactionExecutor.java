@@ -44,9 +44,10 @@ public class InventoryTransactionExecutor {
           tx.setLocal(
                   "transaction_timeout",
                   DSL.inline(
-                      Math.min(
-                          invocation.remainingMillis(),
-                          Math.max(1L, dbConfig.transactionTimeout().value().toMillis()))))
+                      Math.clamp(
+                          dbConfig.transactionTimeout().value().toMillis(),
+                          1L,
+                          invocation.remainingMillis())))
               .execute();
           tx.setLocal(
                   "lock_timeout",

@@ -91,16 +91,15 @@ class AppConfigTest {
     var second = new PositiveDuration(Duration.ofSeconds(1));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new BookingConfig(new PositiveDuration(Duration.ofNanos(1)), second, 100, true));
+        () -> new BookingConfig(new PositiveDuration(Duration.ofNanos(1)), second, true));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new BookingConfig(second, new PositiveDuration(Duration.ofNanos(1)), 100, true));
-    assertThrows(IllegalArgumentException.class, () -> new BookingConfig(second, second, 0, true));
+        () -> new BookingConfig(second, new PositiveDuration(Duration.ofNanos(1)), true));
     assertThrows(
         ArithmeticException.class,
-        () -> new BookingConfig(second, new PositiveDuration(Duration.ofDays(200_000)), 100, true));
-    assertThrows(NullPointerException.class, () -> new BookingConfig(null, second, 100, true));
-    assertThrows(NullPointerException.class, () -> new BookingConfig(second, null, 100, true));
+        () -> new BookingConfig(second, new PositiveDuration(Duration.ofDays(200_000)), true));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(null, second, true));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(second, null, true));
   }
 
   @Test
@@ -119,7 +118,6 @@ class AppConfigTest {
             new BookingConfig(
                 new PositiveDuration(Duration.ofSeconds(1)),
                 new PositiveDuration(Duration.ofSeconds(10)),
-                100,
                 true));
     assertFalse(config.toString().contains("sensitive-test-secret"));
   }

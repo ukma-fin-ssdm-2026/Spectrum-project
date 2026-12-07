@@ -1,7 +1,6 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.booking;
 
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BOOKINGS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -17,7 +16,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -65,7 +63,7 @@ class BookingServiceOrchestrationTest {
         BookingPageResult.TemporarilyUnavailable.class,
         repository.findPage(actor, new BookingSearchCriteria(null, null, null), 0, 10));
     assertEquals(
-        new BookingExpirationResult.TemporarilyUnavailable(0), repository.expireDueBookings(10));
+        new BookingExpirationResult.TemporarilyUnavailable(), repository.expireDueBookings());
     var settings = new HotelBookingSettingsRepositoryImpl(transactions);
     assertInstanceOf(
         HotelBookingSettingsResult.TemporarilyUnavailable.class, settings.findByHotelId(id));
@@ -75,37 +73,26 @@ class BookingServiceOrchestrationTest {
   }
 
   @Test
-  void expirationReportsAlreadyCommittedProgressWhenNextRoomIsUnavailable() {
+  void expirationRunsOneUpdateAndReportsItsAffectedRowCount() {
     var transactions = mock(RetryingTransactions.class);
-    var attempts = new AtomicInteger();
-    DSLContext records = DSL.using(SQLDialect.POSTGRES);
-    var candidates = records.newResult(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID);
-    candidates.add(
-        records
-            .newRecord(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)
-            .values(UUID.randomUUID(), UUID.randomUUID()));
-    candidates.add(
-        records
-            .newRecord(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)
-            .values(UUID.randomUUID(), UUID.randomUUID()));
+    var statements = new AtomicInteger();
     DSLContext query =
         DSL.using(
             new MockConnection(
-                context -> new MockResult[] {new MockResult(candidates.size(), candidates)}),
+                context -> {
+                  statements.incrementAndGet();
+                  String sql = context.sql();
+                  assertTrue(sql.startsWith("update "), sql);
+                  assertTrue(sql.contains("expires_at"), sql);
+                  assertFalse(sql.contains("room_id"), sql);
+                  return new MockResult[] {new MockResult(2)};
+                }),
             SQLDialect.POSTGRES);
-    doAnswer(
-            invocation ->
-                switch (attempts.incrementAndGet()) {
-                  case 1 -> invocation.<Function<DSLContext, ?>>getArgument(0).apply(query);
-                  case 2 -> Optional.of(1);
-                  default -> invocation.<Supplier<?>>getArgument(1).get();
-                })
+    doAnswer(invocation -> invocation.<Function<DSLContext, ?>>getArgument(0).apply(query))
         .when(transactions)
         .execute(any(), any());
-    assertEquals(
-        new BookingExpirationResult.TemporarilyUnavailable(1),
-        service(transactions).expireDueBookings(3));
-    assertEquals(3, attempts.get());
+    assertEquals(new BookingExpirationResult.Success(2), service(transactions).expireDueBookings());
+    assertEquals(1, statements.get());
   }
 
   @Test

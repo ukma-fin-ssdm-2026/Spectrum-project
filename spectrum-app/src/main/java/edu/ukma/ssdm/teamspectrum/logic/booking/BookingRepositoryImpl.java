@@ -9,7 +9,6 @@ import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jooq.Condition;
@@ -106,28 +105,20 @@ public class BookingRepositoryImpl {
     };
   }
 
-  public List<InventoryIdentity> findDueRooms(DSLContext tx, int batchSize, Instant now) {
-    return tx.selectDistinct(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)
-        .from(BOOKINGS)
-        .where(BookingAvailability.expired(now))
-        .orderBy(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)
-        .limit(batchSize)
-        .fetch(row -> new InventoryIdentity(row.value1(), row.value2()));
+  public int expireDueBookings(DSLContext tx, Instant now) {
+    return expire(tx, BookingAvailability.expired(now));
   }
 
-  public int expireRoom(DSLContext tx, UUID roomId, Instant now, int limit, String reason) {
+  public void expireRoom(DSLContext tx, UUID roomId, Instant now) {
+    expire(tx, BOOKINGS.ROOM_ID.eq(roomId).and(BookingAvailability.expired(now)));
+  }
+
+  private int expire(DSLContext tx, Condition condition) {
     return tx.update(BOOKINGS)
         .set(BOOKINGS.STATUS, edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)
         .set(BOOKINGS.CANCELLED_AT, BOOKINGS.EXPIRES_AT)
-        .set(BOOKINGS.CANCELLATION_REASON, reason)
-        .where(
-            BOOKINGS.ID.in(
-                tx.select(BOOKINGS.ID)
-                    .from(BOOKINGS)
-                    .where(BOOKINGS.ROOM_ID.eq(roomId))
-                    .and(BookingAvailability.expired(now))
-                    .orderBy(BOOKINGS.EXPIRES_AT, BOOKINGS.ID)
-                    .limit(limit)))
+        .set(BOOKINGS.CANCELLATION_REASON, BookingPolicy.EXPIRATION_REASON)
+        .where(condition)
         .execute();
   }
 

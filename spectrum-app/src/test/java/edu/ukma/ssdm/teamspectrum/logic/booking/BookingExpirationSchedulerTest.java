@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Test;
 @Tag("unit")
 class BookingExpirationSchedulerTest {
   @Test
-  void delegatesEachEnabledTriggerWithTheConfiguredBatchSize() {
+  void delegatesEachEnabledTrigger() {
     var repository = mock(BookingService.class);
-    when(repository.expireDueBookings(7)).thenReturn(new BookingExpirationResult.Success(3));
+    when(repository.expireDueBookings()).thenReturn(new BookingExpirationResult.Success(3));
     var scheduler = new BookingExpirationScheduler(repository, config(true));
     scheduler.startup(null);
     scheduler.scheduled();
-    verify(repository, times(2)).expireDueBookings(7);
+    verify(repository, times(2)).expireDueBookings();
   }
 
   @Test
@@ -36,33 +36,32 @@ class BookingExpirationSchedulerTest {
   }
 
   @Test
-  void returnsCompletedWorkOnTemporaryUnavailabilityAndRetriesNextTrigger() {
+  void returnsZeroOnTemporaryUnavailabilityAndRetriesNextTrigger() {
     var repository = mock(BookingService.class);
-    when(repository.expireDueBookings(7))
-        .thenReturn(new BookingExpirationResult.TemporarilyUnavailable(2))
+    when(repository.expireDueBookings())
+        .thenReturn(new BookingExpirationResult.TemporarilyUnavailable())
         .thenReturn(new BookingExpirationResult.Success(4));
     var scheduler = new BookingExpirationScheduler(repository, config(true));
-    assertEquals(2, scheduler.expireDueBookings());
+    assertEquals(0, scheduler.expireDueBookings());
     assertEquals(4, scheduler.expireDueBookings());
   }
 
   @Test
   void aFailedTriggerDoesNotPreventTheNextSweep() {
     var repository = mock(BookingService.class);
-    when(repository.expireDueBookings(7))
+    when(repository.expireDueBookings())
         .thenThrow(new IllegalStateException("unexpected"))
         .thenReturn(new BookingExpirationResult.Success(1));
     var scheduler = new BookingExpirationScheduler(repository, config(true));
     scheduler.scheduled();
     scheduler.scheduled();
-    verify(repository, times(2)).expireDueBookings(7);
+    verify(repository, times(2)).expireDueBookings();
   }
 
   private static BookingConfig config(boolean enabled) {
     return new BookingConfig(
         new PositiveDuration(Duration.ofSeconds(1)),
         new PositiveDuration(Duration.ofSeconds(10)),
-        7,
         enabled);
   }
 }

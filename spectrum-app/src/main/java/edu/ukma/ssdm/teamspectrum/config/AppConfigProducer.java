@@ -38,8 +38,6 @@ public class AppConfigProducer {
           Duration lockTimeout,
       @ConfigProperty(name = "app.booking.retry-budget", defaultValue = "PT10S")
           Duration retryBudget,
-      @ConfigProperty(name = "app.booking.expiration-batch-size", defaultValue = "100")
-          int batchSize,
       @ConfigProperty(name = "quarkus.scheduler.enabled", defaultValue = "true")
           boolean expirationEnabled) {
     return new AppConfig(
@@ -56,7 +54,6 @@ public class AppConfigProducer {
         new BookingConfig(
             new PositiveDuration(lockTimeout),
             new PositiveDuration(retryBudget),
-            batchSize,
             expirationEnabled));
   }
 

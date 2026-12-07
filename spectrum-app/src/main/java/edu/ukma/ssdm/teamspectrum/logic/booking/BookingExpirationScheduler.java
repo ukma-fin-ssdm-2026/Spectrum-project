@@ -9,7 +9,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
-/** Bounded database-driven reconciliation. No local deadline state is shared between sweeps. */
+/** Database-driven reconciliation of expired pending bookings. */
 @ApplicationScoped
 public class BookingExpirationScheduler {
   private static final Logger LOG = Logger.getLogger(BookingExpirationScheduler.class);
@@ -42,11 +42,11 @@ public class BookingExpirationScheduler {
   }
 
   public int expireDueBookings() {
-    return switch (service.expireDueBookings(config.expirationBatchSize())) {
+    return switch (service.expireDueBookings()) {
       case BookingExpirationResult.Success result -> result.expired();
-      case BookingExpirationResult.TemporarilyUnavailable result -> {
+      case BookingExpirationResult.TemporarilyUnavailable() -> {
         LOG.warn("Booking expiration temporarily unavailable; the next sweep will retry");
-        yield result.expired();
+        yield 0;
       }
     };
   }

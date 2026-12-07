@@ -97,10 +97,14 @@ class BookingServiceTest {
         .set(HOTELS.PRICE_PER_NIGHT, BigDecimal.TEN)
         .set(HOTELS.RATING, 4.0)
         .execute();
+    insertRoom(roomId, "101");
+  }
+
+  private void insertRoom(UUID id, String roomNumber) {
     dsl.insertInto(ROOMS)
-        .set(ROOMS.ID, roomId)
+        .set(ROOMS.ID, id)
         .set(ROOMS.HOTEL_ID, hotelId)
-        .set(ROOMS.ROOM_NUMBER, "101")
+        .set(ROOMS.ROOM_NUMBER, roomNumber)
         .set(ROOMS.ROOM_TYPE, RoomType.DOUBLE)
         .set(ROOMS.ROOM_STATUS, RoomStatus.ACTIVE)
         .set(ROOMS.PRICE_PER_NIGHT, new BigDecimal("125.50"))
@@ -329,7 +333,7 @@ class BookingServiceTest {
   }
 
   @Test
-  void schedulerSkipsLockedRoomsThenCatchesUpAndMultipleCopiesAreIdempotent() throws Exception {
+  void concurrentSweepsExpireBookingOnceWhileRoomIsLocked() throws Exception {
     var row = success(create("2030-06-05", "2030-06-07"));
     time.set(row.expiresAt());
     try (var connection = dataSource.getConnection()) {
@@ -339,32 +343,25 @@ class BookingServiceTest {
           .where(ROOMS.ID.eq(roomId))
           .forUpdate()
           .fetchOne();
-      assertEquals(0, scheduler.expireDueBookings());
-      assertEquals(
-          "PENDING",
-          dsl.select(BOOKINGS.STATUS)
-              .from(BOOKINGS)
-              .where(BOOKINGS.ID.eq(row.id()))
-              .fetchOne(0)
-              .toString());
-      connection.rollback();
-    }
-    var start = new CountDownLatch(1);
-    try (var pool = Executors.newFixedThreadPool(2)) {
-      var first =
-          pool.submit(
-              () -> {
-                await(start);
-                return scheduler.expireDueBookings();
-              });
-      var second =
-          pool.submit(
-              () -> {
-                await(start);
-                return scheduler.expireDueBookings();
-              });
-      start.countDown();
-      assertEquals(1, first.get(15, TimeUnit.SECONDS) + second.get(15, TimeUnit.SECONDS));
+      var start = new CountDownLatch(1);
+      try (var pool = Executors.newFixedThreadPool(2)) {
+        var first =
+            pool.submit(
+                () -> {
+                  await(start);
+                  return scheduler.expireDueBookings();
+                });
+        var second =
+            pool.submit(
+                () -> {
+                  await(start);
+                  return scheduler.expireDueBookings();
+                });
+        start.countDown();
+        assertEquals(1, first.get(15, TimeUnit.SECONDS) + second.get(15, TimeUnit.SECONDS));
+      } finally {
+        connection.rollback();
+      }
     }
   }
 
@@ -430,10 +427,7 @@ class BookingServiceTest {
       try {
         assertTrue(reached.await(5, TimeUnit.SECONDS));
         time.set(row.expiresAt());
-        assertEquals(
-            0,
-            scheduler.expireDueBookings(),
-            "The competing sweep must skip the room locked by approval");
+        assertEquals(1, scheduler.expireDueBookings());
         release.countDown();
         assertInstanceOf(BookingMutationResult.Conflict.class, approval.get(15, TimeUnit.SECONDS));
         assertEquals(BookingStatus.CANCELLED, found(bookings.findById(row.id(), actor())).status());
@@ -477,24 +471,29 @@ class BookingServiceTest {
   }
 
   @Test
-  void schedulerBoundsChangedBookingsEvenWhenOneRoomHasALargeBacklog() {
+  void schedulerExpiresAllDueBookingsAcrossRoomsInOneSweep() {
+    UUID secondRoomId = UUID.randomUUID();
+    insertRoom(secondRoomId, "102");
     var first = success(create("2030-06-05", "2030-06-06"));
     success(create("2030-06-06", "2030-06-07"));
-    success(create("2030-06-07", "2030-06-08"));
+    success(
+        bookings.create(
+            clientId,
+            new CreateBookingCommand(
+                secondRoomId, LocalDate.of(2030, 6, 5), LocalDate.of(2030, 6, 6))));
     time.set(first.expiresAt().plusSeconds(86400 * 3));
-    assertEquals(2, expired(expiration.expireDueBookings(2)));
+    assertEquals(3, expired(expiration.expireDueBookings()));
     assertEquals(
-        1,
+        0,
         dsl.fetchCount(
             BOOKINGS,
             BOOKINGS
-                .ROOM_ID
-                .eq(roomId)
+                .HOTEL_ID
+                .eq(hotelId)
                 .and(
                     BOOKINGS.STATUS.eq(
                         edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.PENDING))));
-    assertEquals(1, expired(expiration.expireDueBookings(2)));
-    assertEquals(0, expired(expiration.expireDueBookings(2)));
+    assertEquals(0, expired(expiration.expireDueBookings()));
   }
 
   private void gateClock(
