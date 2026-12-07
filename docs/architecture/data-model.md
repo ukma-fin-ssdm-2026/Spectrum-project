@@ -102,15 +102,8 @@ Go back to the [Main README](../../README.md).
           `APPROVED → CANCELLED`.
         - No two effective `PENDING` or `APPROVED` bookings for the same `RoomId` may have overlapping
           `DateRange`s.
-        - Workers may approve/cancel; clients may cancel their own booking before check-in.
-          Scoped grants are deferred: all workers currently have access across hotels.
         - `Booking` can only reference `User` with `Role` = `CLIENT`
 
-The booking increment adds immutable price/check-in/deadline snapshots, per-hotel
-ADMIN-managed policy, application Clock timestamps and a stateless expiration scheduler.
-Expired pending requests are effectively cancelled before physical cleanup. Late-created
-requests are exempt from automatic expiration. See [Booking backend](booking-design.md)
-for transaction locking, deadline boundaries and implementation exceptions.
 
 ### 3.4 Rating Context
 

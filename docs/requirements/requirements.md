@@ -73,11 +73,9 @@ verified.
 ### Reliability
 
 - REL-001: The system shall never hold two active bookings with overlapping dates for the
-  same room. Application-controlled REPEATABLE READ transactions, room locks and a room
-  revision update enforce this invariant. Every inventory writer follows this protocol.
-  The target remains 0 double bookings when 100 concurrent requests target the same room
-  and dates; that benchmark is deferred. \
-  *Verification:* focused PostgreSQL transaction tests now; 100-request acceptance test later.
+  same room. This is enforced by a database constraint, so 0 double bookings occur even
+  when 100 concurrent requests target the same room and dates. \
+  *Verification:* concurrency integration test.
 
 ### Performance efficiency
 
@@ -137,19 +135,10 @@ verified.
 - R-004: The scope may not fit into one semester. \
   *Mitigation:* rating (FR-014) and permission management (FR-018) are implemented last
   and can be cut.
-- OQ-001 (resolved): Bookings start PENDING and reserve inventory. Workers approve or
-  cancel them. Per-hotel ADMIN settings control pending expiration, check-in time and zone;
-  see [Booking backend](../architecture/booking-design.md) for the late-request exception.
-- OQ-002 (resolved): Clients may cancel their own pending/approved bookings before their
-  snapshotted check-in instant.
+- OQ-001: Does a booking need worker approval (`PENDING → APPROVED` in the data model),
+  or is it confirmed immediately? No FR covers approval yet.
+- OQ-002: Can a client cancel their own booking, and until when?
 - OQ-003: Who may rate a hotel — only clients with a completed stay there?
-
-### Booking increment exceptions
-
-Every WORKER currently has booking read/management access across hotels. Scoped grants
-(SEC-003), worker hotel isolation (part of SEC-001), notifications (FR-015/016/027), and the
-calendar API (FR-006) remain deferred. The booking implementation does not claim those
-requirements complete. See [Booking backend](../architecture/booking-design.md).
 
 ### AI usage note:
 

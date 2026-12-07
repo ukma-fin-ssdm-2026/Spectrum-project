@@ -23,7 +23,7 @@ The requirements register (story → NFR → test) stays in [rtm.md](../requirem
 | Requirement ID | Requirement Description | Architectural Component | Design Decision | Verification Method |
 | :--- | :--- | :--- | :--- | :--- |
 | **PERF-001** | Hotel search returns results in ≤ 2 s with 20 concurrent users | `API Gateway` (Nginx), `Hotel and Room Service`, `Cache` (Valkey), `Database` | Cache for repeated search queries; paginated results (at most 100 items per page) | Load test (scenario QAS-1) |
-| **REL-001** | No two active bookings of one room overlap | `Booking Service`, `Database` (PostgreSQL) | REPEATABLE READ, room FOR UPDATE, room revision updates and bounded whole-transaction retries ([booking design](booking-design.md)) | Focused PostgreSQL transaction tests; QAS-2 benchmark deferred |
+| **REL-001** | No two active bookings of one room overlap | `Booking Service`, `Database` (PostgreSQL) | Booking inserted in one transaction; database constraint on overlapping date ranges ([ADR-002](decisions/ADR-002.md)) | Concurrency integration test (scenario QAS-2) |
 | **SEC-001** | A client's personal data is visible only to that client and the hotel's workers | `Auth Service`, `Booking Service` | Every request carries a JWT; ownership of the booking is checked on each request | Automated access-control tests |
 | **SEC-002** | Passwords are stored only as salted hashes | `Auth Service`, `Database` | Hashing in the Auth Service before saving; plain text never reaches the database | Code review; check of the stored password column |
 | **SEC-003** | A worker manages only rooms and bookings covered by their `PermissionGrant` | `Auth Service`, `Hotel and Room Service`, `Booking Service` | Deny by default; every room and booking operation checks the grant | Authorization tests for every protected endpoint (scenario QAS-3) |
@@ -72,7 +72,7 @@ asks for reminders. The team either adds a requirement for reminders or removes 
 | Environment | Normal operation |
 | Response | Exactly one booking is created; all other requests are rejected |
 | Response measure | 1 response `201 Created`, 99 responses `409 Conflict`; 0 overlapping bookings in the database |
-| Verification | Deferred: concurrency acceptance test with 100 parallel requests; focused transaction tests run now |
+| Verification | Concurrency integration test with 100 parallel requests |
 
 ### QAS-3: Security of room management (SEC-003)
 

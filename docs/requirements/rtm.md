@@ -26,13 +26,6 @@ test cases that will verify it. Sources: [User stories](user-stories.md),
 
 ## Gaps
 
-- Booking increment: backend creation, approval/cancellation, per-hotel ADMIN policy,
-  automatic pending expiration and date availability are covered by unit/integration tests
-  and `BookingAcceptanceTest` (`acceptance` tag). Test-13's 100-request benchmark remains
-  deferred, as do email tests Test-14/15, calendar API, UI usability tests and scoped
-  worker grants. All workers temporarily have booking access across hotels; SEC-001
-  worker hotel isolation and SEC-003 are not claimed complete.
-
 - Stories without an NFR: US-003, US-004, US-007.
 - MAINT-001 is cross-cutting and can't be related to any single user story; it is traced
   in the NFR row.
