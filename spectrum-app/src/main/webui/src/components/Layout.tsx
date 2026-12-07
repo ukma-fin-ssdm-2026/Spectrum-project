@@ -67,7 +67,6 @@ export function Layout() {
       </div>
       <footer className="footer">
         <span>Spectrum · UKMA SSDM 2026</span>
-        <a href="/api-docs/">API (Swagger UI)</a>
       </footer>
     </>
   );
