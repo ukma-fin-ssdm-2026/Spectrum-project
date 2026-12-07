@@ -140,7 +140,7 @@ export function HotelsPage() {
             <Input label="Від" name="minPrice" type="number" min={0} step="0.01" errors={errors} defaultValue={minPrice ?? ""} />
             <Input label="До" name="maxPrice" type="number" min={0} step="0.01" errors={errors} defaultValue={maxPrice ?? ""} />
             <Select label="Валюта" name="currency" defaultValue={currency} options={currencies.map((c) => [c, c])} />
-            <p className="muted hint">Ціна готелю — найнижча ціна його активних кімнат у гривнях; суми в USD та EUR перераховуються за курсом НБУ на сьогодні.</p>
+            <p className="muted hint">Перерахунок за курсом НБУ на сьогодні.</p>
           </FilterGroup>
           <FilterGroup title="Рейтинг" active={Boolean(minRating || maxRating)} summary={range(minRating, maxRating, " ★")}>
             <Input label="Від" name="minRating" type="number" min={0} max={5} step="0.1" errors={errors} defaultValue={minRating ?? ""} />
