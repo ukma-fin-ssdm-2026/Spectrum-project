@@ -17,9 +17,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   });
 
   return (
-    <>
+    <div className="auth-page">
       <h1>{title}</h1>
-      <form className="stack panel narrow" aria-label={title} noValidate onSubmit={onSubmit}>
+      <form className="stack panel" aria-label={title} noValidate onSubmit={onSubmit}>
         <FormAlert errors={errors} />
         <Input label="Email" name="email" type="email" required autoComplete="username" errors={errors} />
         <Input
@@ -50,7 +50,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           </>
         )}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -67,10 +67,10 @@ export function WorkerRegistrationPage() {
   });
 
   return (
-    <>
+    <div className="auth-page">
       <h1>Реєстрація працівника</h1>
       <p className="muted">Задайте пароль для акаунта, на який вас запросив адміністратор.</p>
-      <form className="stack panel narrow" aria-label="Реєстрація працівника" noValidate onSubmit={onSubmit}>
+      <form className="stack panel" aria-label="Реєстрація працівника" noValidate onSubmit={onSubmit}>
         {!token ? <div className="alert error">У посиланні немає токена запрошення.</div> : null}
         <FormAlert errors={errors} />
         <Input label="Пароль" name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" errors={errors} />
@@ -80,7 +80,7 @@ export function WorkerRegistrationPage() {
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }
 

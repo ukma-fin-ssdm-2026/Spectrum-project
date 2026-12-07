@@ -70,6 +70,11 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 1.5rem 
   padding: 1rem; box-shadow: var(--shadow); margin-bottom: 1rem;
 }
 .narrow { max-width: 440px; }
+/* Login and registration: one centred column in the middle of the page. */
+.auth-page { width: 100%; max-width: 420px; margin: clamp(1rem, 8vh, 5rem) auto 0; text-align: center; }
+.auth-page form { text-align: left; }
+.auth-page .actions { justify-content: stretch; }
+.auth-page .actions button { flex: 1; }
 
 form.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
 form.stack { display: grid; gap: 0.75rem; }
