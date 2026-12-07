@@ -59,6 +59,29 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 - API source code: [`spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api`](spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api)
 - Swagger UI when running locally: `http://localhost:8080/api-docs`
 
+### Web client:
+
+The web client is served by the application itself, so it runs wherever the API runs:
+`http://localhost:8080/` locally. It is plain HTML, CSS and JavaScript without a build step, in
+[`spectrum-app/src/main/resources/META-INF/resources`](spectrum-app/src/main/resources/META-INF/resources).
+
+- **Everyone:** hotel search with filters, sorting and pages; hotel page with its rooms.
+- **Accounts:** registration and login; worker registration from an invitation link
+  (`/register/worker/?token=...`). The auth cookie is `HttpOnly`, so the client asks
+  `GET /v1/api/session` who is logged in, and `DELETE /v1/api/session` logs out.
+- **Worker and admin:** create a hotel, add and edit rooms. **Admin:** create worker invitations.
+- **Bookings:** the client turns booking on by itself when the OpenAPI spec has a
+  `/v1/api/bookings` collection with `POST`.
+
+To log in as an administrator locally, start the app with `BOOTSTRAP_ADMIN_ENABLED=true`,
+`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`; the account is created at startup.
+Invitation links use `WORKER_REGISTRATION_URL` (default
+`http://localhost:8080/register/worker/`); keep the trailing slash.
+
+AI usage: the web client and the session endpoint were drafted with an LLM (Claude Code) and
+checked by hand in the browser (search, sorting, login as admin, client and worker, invitation,
+hotel and room creation, validation errors, phone width).
+
 ### Testing:
 
 - [Test coverage report](docs/testing/coverage/index.html)
