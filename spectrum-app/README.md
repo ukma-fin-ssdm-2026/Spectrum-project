@@ -46,6 +46,9 @@ by ADMIN at `/v1/api/hotels/{hotelId}/booking-settings` (GET/PUT). For example:
 
 Policy is persisted per hotel and snapshotted into new bookings. Application settings
 under `app.booking.*` control scheduler frequency and transaction contention limits only.
+The booking expiration scheduler runs a sweep every 60 seconds by default. Set
+`app.booking.expiration-interval=30s` in `application.properties` or start the app
+with `APP_BOOKING_EXPIRATION_INTERVAL=30s` to change the periodic sweep interval.
 The scheduler keeps no work state in memory. All domain timestamps use an injectable
 `Clock`, permitting deadline tests without sleeps.
 
