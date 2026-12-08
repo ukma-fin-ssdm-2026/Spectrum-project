@@ -80,6 +80,8 @@ export type Hotel = {
   address: Address;
   pictureUrl: string | null;
   pricePerNight: number | null;
+  /** Currency of pricePerNight; absent in APIs before bookings, where it was UAH. */
+  priceCurrency?: string;
   rating: number;
   amenities: string[];
 };

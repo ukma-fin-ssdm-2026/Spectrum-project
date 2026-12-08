@@ -5,13 +5,17 @@ import { FormAlert, Input, Select, formValues, useFormSubmit } from "../componen
 import { CustomDatePicker } from "../components/Common/DatePicker/CustomDatePicker";
 import { Chips, Pager } from "../components/Layout";
 import { addressLine, hotelPrice, listFromText, money } from "../format";
-import { currencies, fromUah, isCurrency, loadRates, toUah, type Currency, type Rates } from "../rates";
+import { convert, currencies, isCurrency, loadRates, type Currency, type Rates } from "../rates";
+import { useSession } from "../session";
 
 const pageSize = 12;
 
 export function HotelCard({ hotel, currency, rates }: { hotel: Hotel; currency: Currency; rates: Rates | null }) {
+  const priceCurrency: Currency = isCurrency(hotel.priceCurrency ?? null) ? (hotel.priceCurrency as Currency) : "UAH";
   const converted =
-    currency !== "UAH" && rates && hotel.pricePerNight ? ` (≈ ${money(fromUah(hotel.pricePerNight, currency, rates), currency)})` : "";
+    currency !== priceCurrency && rates && hotel.pricePerNight
+      ? ` (≈ ${money(convert(hotel.pricePerNight, priceCurrency, currency, rates), currency)})`
+      : "";
   return (
     <article className="card">
       {hotel.pictureUrl ? (
@@ -25,7 +29,7 @@ export function HotelCard({ hotel, currency, rates }: { hotel: Hotel; currency: 
         <h3>{hotel.name}</h3>
         <span className="muted">{addressLine(hotel.address)}</span>
         <span className="price">
-          {hotelPrice(hotel.pricePerNight)}
+          {hotelPrice(hotel.pricePerNight, priceCurrency)}
           {converted}
         </span>
         <span>★ {Number(hotel.rating || 0).toFixed(1)}</span>
@@ -56,6 +60,7 @@ const range = (from: string | null, to: string | null, unit = "") =>
 
 export function HotelsPage() {
   const [params] = useSearchParams();
+  const { catalogCurrency, loading } = useSession();
   const navigate = useNavigate();
   const [data, setData] = useState<Page<Hotel> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +72,8 @@ export function HotelsPage() {
   const minRating = params.get("minRating");
   const maxRating = params.get("maxRating");
   const amenities = params.getAll("amenity");
+  // The foreign currency of the conversion: the chosen one, or the API's when UAH is chosen.
+  const rateCurrency: Currency = currency !== "UAH" ? currency : catalogCurrency;
 
   const { errors, onSubmit } = useFormSubmit([], async (form) => {
     const v = formValues(form);
@@ -74,19 +81,21 @@ export function HotelsPage() {
   });
 
   useEffect(() => {
+    if (loading) return;
     let cancelled = false;
     async function search() {
       setError(null);
       try {
-        // Prices in the API are in UAH: convert the typed amounts with the NBU rate.
+        // Prices in the API are in its catalog currency: convert the typed amounts with the NBU
+        // rate; the rates are also needed to show the prices in the chosen currency.
         let min = minPrice;
         let max = maxPrice;
-        if (currency !== "UAH") {
+        if (currency !== catalogCurrency) {
           const loaded = await loadRates();
           if (cancelled) return;
           setRates(loaded);
-          min = minPrice ? String(toUah(Number(minPrice), currency, loaded)) : null;
-          max = maxPrice ? String(toUah(Number(maxPrice), currency, loaded)) : null;
+          min = minPrice ? String(convert(Number(minPrice), currency, catalogCurrency, loaded)) : null;
+          max = maxPrice ? String(convert(Number(maxPrice), currency, catalogCurrency, loaded)) : null;
         }
         const query = queryString({
           location: params.get("location"),
@@ -114,8 +123,8 @@ export function HotelsPage() {
     return () => {
       cancelled = true;
     };
-    // every value used above is derived from params
-  }, [params]);
+    // every value used above is derived from params and the API's catalog currency
+  }, [params, loading, catalogCurrency]);
 
   function goToPage(next: number) {
     const copy = new URLSearchParams(params);
@@ -170,7 +179,7 @@ export function HotelsPage() {
           <>
             <p className="muted">
               Знайдено готелів: {data.totalItems}
-              {currency !== "UAH" && rates ? ` · курс НБУ на ${rates.date}: 1 ${currency} = ${rates.perUnit[currency]} UAH` : ""}
+              {rateCurrency !== "UAH" && rates ? ` · курс НБУ на ${rates.date}: 1 ${rateCurrency} = ${rates.perUnit[rateCurrency]} UAH` : ""}
             </p>
             {data.items.length ? (
               <div className="cards">

@@ -90,6 +90,18 @@ describe("filter groups", () => {
     expect(screen.getByText(/1 USD = 40 UAH/)).toBeInTheDocument();
   });
 
+  it("shows USD hotel prices and converts a UAH filter to USD when the API catalog is in USD", async () => {
+    const usdSpec = { status: 200, body: { paths: { "/v1/api/hotels": { get: {} } }, components: { schemas: { Hotel: { properties: { priceCurrency: { enum: ["USD"] } } } } } } };
+    const usdHotel = { ...hotel, pricePerNight: 12.3, priceCurrency: "USD" };
+    const calls = mockApi({ ...baseRoutes, "GET /api-docs/openapi": usdSpec, "GET /v1/api/hotels": { status: 200, body: { items: [usdHotel], totalItems: 1, totalPages: 1, currentPage: 0, limit: 12 } }, "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": nbu });
+    renderAt("/?minPrice=400&maxPrice=800");
+    expect(await screen.findByText(/12\.30 USD.*492\.00 UAH/)).toBeInTheDocument();
+    const search = calls.find((call) => call.url.startsWith("/v1/api/hotels"))!;
+    expect(search.url).toContain("minPrice=10");
+    expect(search.url).toContain("maxPrice=20");
+    expect(screen.getByText(/1 USD = 40 UAH/)).toBeInTheDocument();
+  });
+
   it("explains when the NBU rate cannot be loaded", async () => {
     mockApi({ ...baseRoutes, "GET /v1/api/hotels": emptyPage, "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": { status: 503 } });
     renderAt("/?minPrice=10&currency=EUR");

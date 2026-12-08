@@ -29,6 +29,8 @@ describe("display helpers", () => {
   it("shows the hotel price as a price from, or that the hotel has no rooms yet", () => {
     expect(hotelPrice(900)).toBe("від 900.00 UAH / ніч");
     expect(hotelPrice(0)).toBe("ще немає кімнат");
+    expect(hotelPrice(12.3, "USD")).toBe("від 12.30 USD / ніч");
+    expect(hotelPrice(null, "USD")).toBe("ще немає кімнат");
   });
 
   it("splits a comma-separated list and drops empty items", () => {
