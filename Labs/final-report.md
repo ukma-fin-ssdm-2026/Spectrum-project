@@ -2,8 +2,7 @@
 
 Go back to the [Main README](../README.md).
 
-> State of 08.12.2026. Parts marked _(PR #N)_ are in pull requests that are merged on the day of
-> the deadline; everything else is on `main`.
+> State of 08.12.2026, release `v0.4.0`.
 
 ## 1. Project
 
@@ -29,18 +28,18 @@ and the [functional requirements](../docs/requirements/requirements.md):
 | Acceptance criterion | Status | Notes |
 |---|---|---|
 | Account access | Done | Registration and login; passwords stored as bcrypt hashes (SEC-002); JWT in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; roles `CLIENT`, `WORKER`, `ADMIN` |
-| Hotel and room discovery | Done | Search by city or district, price and rating ranges, amenities (AND), sorting, pages; with dates, only hotels and rooms free for the whole stay are shown, with the number of free rooms by type _(PR #115)_. Hotel price is the lowest room price. Hotel rating is not calculated (no reviews) |
-| Booking | Done _(PR #115)_ | A client requests a free active room for a future stay; the booking is `PENDING` and holds the room; a worker approves it; unapproved bookings expire after the hotel's setting (24 h by default). Price is stored with the booking. Overlaps are prevented by locking the room row and re-checking in one transaction with retries |
-| Cancellation | Done _(PR #115)_ | A client cancels their own booking before check-in, a worker at any time; the room is released and the booking keeps status `CANCELLED` with the reason |
+| Hotel and room discovery | Done | Search by city or district, price and rating ranges, amenities (AND), sorting, pages; with dates, only hotels and rooms free for the whole stay are shown, with the number of free rooms by type. The hotel price is the lowest price of its active rooms, converted to USD; the web client shows it in UAH, USD or EUR at the NBU rate. Hotel rating is not calculated (no reviews) |
+| Booking | Done | A client requests a free active room for a future stay; the booking is `PENDING` and holds the room; a worker approves it; unapproved bookings expire after the hotel's setting (24 h by default). Price is stored with the booking. Overlaps are prevented by locking the room row and re-checking in one transaction with retries |
+| Cancellation | Done | A client cancels their own booking before check-in, a worker at any time; the room is released and the booking keeps status `CANCELLED` with the reason |
 | Room inventory | Partly | Create and edit rooms, activate and deactivate them (role `WORKER`); rooms with current or future bookings cannot be changed. Deleting rooms and the availability calendar are not done |
 | Notifications | Not done | |
 | Hotel ratings | Not done | |
-| Worker permissions | Partly | An administrator invites workers with one-time links; the first administrator is created at startup; the administrator sets each hotel's check-in time, time zone and pending booking expiration _(PR #115)_. Per-hotel permissions (`PermissionGrant`) are not done |
+| Worker permissions | Partly | An administrator invites workers with one-time links; the first administrator is created at startup; the administrator sets each hotel's check-in and check-out time, time zone and pending booking expiration. Per-hotel permissions (`PermissionGrant`) are not done |
 
 **Web client.** A React application (Vite, TypeScript) served by the API from the
 same origin: hotel search with a date range calendar and collapsible price (with NBU currency
 conversion), rating and amenity filters; hotel page with rooms and booking; "My bookings" with
-cancellation and, for workers, approval of bookings _(PR #118)_; login, registration and worker registration from an invitation; hotel and room
+cancellation and, for workers, approval of bookings; login, registration and worker registration from an invitation; hotel and room
 management with an amenity picker for workers; invitations for the administrator. All texts and
 validation messages are in Ukrainian.
 
@@ -102,7 +101,7 @@ English by default and in Ukrainian on request.
   cognitive complexity 73 → 68 and Security Rating C → A in the first round; enum converter lookup
   and room factory cleanup with characterization tests in the second.
 - **Releases:** [CHANGELOG.md](../CHANGELOG.md) in Keep a Changelog format; SemVer tags
-  `v0.1.1`, `v0.2.0`, `v0.3.0`, `v0.3.1`.
+  `v0.1.1`, `v0.2.0`, `v0.3.0`, `v0.3.1`, `v0.4.0` (bookings and the web client).
 - **Reliability:** query and transaction timeouts, retries with backoff and jitter, readiness
   and liveness checks, `503` with `Retry-After` when the database is unavailable, bounded
   pagination, conflicts instead of false successes on concurrent inserts
@@ -154,8 +153,10 @@ Commit history and pull requests are on GitHub; the lines below summarise them.
   per-hotel permissions (`PermissionGrant`) are the next step.
 - A `PENDING` booking made less than the expiration time before check-in has no expiry and holds
   the room until a worker approves or cancels it.
-- The hotel price is updated only downwards when rooms are created or edited; hotels created
-  before bookings show no price until a room is changed.
+- The hotel price is recalculated when a room of the hotel is created or edited, so hotels whose
+  rooms were not changed since the release show no price, and the USD price follows exchange
+  rates only at those moments. It depends on the external Frankfurter rate service; when it is
+  unavailable, the price is not recalculated.
 - Rooms with a current or future booking cannot be edited at all, even for amenities.
 - The amenity picker in the web client expects an endpoint listing all amenities
   (`/v1/api/hotels/amenities`) that the API does not have yet, so it shows a placeholder list.
