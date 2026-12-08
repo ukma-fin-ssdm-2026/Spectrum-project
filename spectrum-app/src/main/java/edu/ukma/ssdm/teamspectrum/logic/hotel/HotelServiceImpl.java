@@ -31,10 +31,11 @@ public class HotelServiceImpl implements HotelService {
     var existing = repository.findByName(hotel.name());
     if (existing.isPresent()) {
       return new HotelMutationResult.NameConflict();
-    } else {
-      repository.add(hotel);
-      return new HotelMutationResult.Success(hotel);
     }
+    // A concurrent request with the same name may insert first; then the insert does nothing.
+    return repository.add(hotel)
+        ? new HotelMutationResult.Success(hotel)
+        : new HotelMutationResult.NameConflict();
   }
 
   @Override

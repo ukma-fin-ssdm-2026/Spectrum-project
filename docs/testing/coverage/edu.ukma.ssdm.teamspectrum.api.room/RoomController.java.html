@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.room</a> &gt; <span class="el_source">RoomController.java</span></div><h1>RoomController.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.room;
+
+import edu.ukma.ssdm.teamspectrum.api.common.error.ValidationError;
+import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
+import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomMutationResult;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomService;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.BeanParam;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+@Path(&quot;v1/api/hotels/{hotelId}/rooms&quot;)
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+@Tag(name = &quot;Rooms&quot;, description = &quot;Hotel room management&quot;)
+public class RoomController {
+  private final RoomService roomService;
+  private final RoomFactory roomFactory;
+  private final RoomSearchCriteriaFactory searchCriteriaFactory;
+
+  @Inject
+  public RoomController(
+      RoomService roomService,
+      RoomFactory roomFactory,
+<span class="fc" id="L43">      RoomSearchCriteriaFactory searchCriteriaFactory) {</span>
+<span class="fc" id="L44">    this.roomService = roomService;</span>
+<span class="fc" id="L45">    this.roomFactory = roomFactory;</span>
+<span class="fc" id="L46">    this.searchCriteriaFactory = searchCriteriaFactory;</span>
+<span class="fc" id="L47">  }</span>
+
+  @POST
+  @Operation(summary = &quot;Create a room&quot;, description = &quot;Creates a room for the specified hotel&quot;)
+  @APIResponse(
+      responseCode = &quot;201&quot;,
+      description = &quot;Room created&quot;,
+      content = @Content(schema = @Schema(implementation = Room.class)))
+  @APIResponse(
+      responseCode = &quot;400&quot;,
+      description = &quot;Validation failed&quot;,
+      content = @Content(schema = @Schema(implementation = ValidationError.class)))
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Hotel not found&quot;)
+  @APIResponse(responseCode = &quot;409&quot;, description = &quot;Room with such number already exists&quot;)
+  @APIResponse(responseCode = &quot;401&quot;, description = &quot;Login required&quot;)
+  @APIResponse(responseCode = &quot;403&quot;, description = &quot;Insufficient permissions&quot;)
+  @RolesAllowed(Role.Values.WORKER)
+  public Response create(@PathParam(&quot;hotelId&quot;) UUID hotelId, @Valid @NotNull CreateRoom request) {
+<span class="fc bfc" id="L65" title="All 3 branches covered.">    return switch (roomService.create(hotelId, roomFactory.toLogic(request))) {</span>
+<span class="fc" id="L66">      case RoomMutationResult.Success success -&gt;</span>
+<span class="fc" id="L67">          Response.status(Response.Status.CREATED)</span>
+<span class="fc" id="L68">              .entity(roomFactory.toApi(success.room()))</span>
+<span class="fc" id="L69">              .build();</span>
+<span class="fc" id="L70">      case RoomMutationResult.RoomNumberConflict ignored -&gt;</span>
+<span class="fc" id="L71">          Response.status(Response.Status.CONFLICT).build();</span>
+<span class="fc" id="L72">      case RoomMutationResult.NotFound ignored -&gt;</span>
+<span class="fc" id="L73">          Response.status(Response.Status.NOT_FOUND).build();</span>
+    };
+  }
+
+  @PUT
+  @Path(&quot;/{roomId}&quot;)
+  @Operation(summary = &quot;Update a room&quot;, description = &quot;Updates the supplied fields of a room&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Room updated&quot;,
+      content = @Content(schema = @Schema(implementation = Room.class)))
+  @APIResponse(
+      responseCode = &quot;400&quot;,
+      description = &quot;Validation failed&quot;,
+      content = @Content(schema = @Schema(implementation = ValidationError.class)))
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Room or hotel not found&quot;)
+  @APIResponse(responseCode = &quot;409&quot;, description = &quot;Room with such number already exists&quot;)
+  @APIResponse(responseCode = &quot;401&quot;, description = &quot;Login required&quot;)
+  @APIResponse(responseCode = &quot;403&quot;, description = &quot;Insufficient permissions&quot;)
+  @RolesAllowed(Role.Values.WORKER)
+  public Response update(
+      @PathParam(&quot;hotelId&quot;) UUID hotelId,
+      @PathParam(&quot;roomId&quot;) UUID roomId,
+      @Valid @NotNull UpdateRoom request) {
+<span class="fc bfc" id="L97" title="All 3 branches covered.">    return switch (roomService.update(hotelId, roomId, roomFactory.toLogic(request))) {</span>
+<span class="fc" id="L98">      case RoomMutationResult.Success success -&gt;</span>
+<span class="fc" id="L99">          Response.ok(roomFactory.toApi(success.room())).build();</span>
+<span class="fc" id="L100">      case RoomMutationResult.RoomNumberConflict ignored -&gt;</span>
+<span class="fc" id="L101">          Response.status(Response.Status.CONFLICT).build();</span>
+<span class="fc" id="L102">      case RoomMutationResult.NotFound ignored -&gt;</span>
+<span class="fc" id="L103">          Response.status(Response.Status.NOT_FOUND).build();</span>
+    };
+  }
+
+  @GET
+  @Operation(
+      summary = &quot;Fetch rooms&quot;,
+      description = &quot;Returns a paginated list of rooms for the hotel&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Successful retrieval&quot;,
+      content = @Content(schema = @Schema(implementation = RoomPageResponse.class)))
+  @APIResponse(
+      responseCode = &quot;400&quot;,
+      description = &quot;Validation failed&quot;,
+      content = @Content(schema = @Schema(implementation = ValidationError.class)))
+  public Response getRooms(
+      @PathParam(&quot;hotelId&quot;) UUID hotelId,
+      @BeanParam @Valid GetRoomsParams params,
+      @BeanParam @Valid PaginationParams pagination) {
+<span class="fc" id="L123">    var criteria = searchCriteriaFactory.create(params, pagination);</span>
+<span class="fc" id="L124">    var result = roomService.findPage(hotelId, criteria);</span>
+<span class="fc" id="L125">    var items = result.items().stream().map(roomFactory::toApi).toList();</span>
+<span class="fc" id="L126">    return Response.ok(new RoomPageResponse(items, result.totalItems(), pagination)).build();</span>
+  }
+
+  @GET
+  @Path(&quot;/{roomId}&quot;)
+  @Operation(
+      summary = &quot;Fetch a room by ID&quot;,
+      description = &quot;Returns one room by its unique identifier&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Successful retrieval&quot;,
+      content = @Content(schema = @Schema(implementation = Room.class)))
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Room or hotel not found&quot;)
+  @APIResponse(
+      responseCode = &quot;400&quot;,
+      description = &quot;Validation failed&quot;,
+      content = @Content(schema = @Schema(implementation = ValidationError.class)))
+  public Response getRoom(@PathParam(&quot;hotelId&quot;) UUID hotelId, @PathParam(&quot;roomId&quot;) UUID roomId) {
+<span class="fc" id="L144">    return roomService</span>
+<span class="fc" id="L145">        .findById(hotelId, roomId)</span>
+<span class="fc" id="L146">        .map(roomFactory::toApi)</span>
+<span class="fc" id="L147">        .map(room -&gt; Response.ok(room).build())</span>
+<span class="fc" id="L148">        .orElse(Response.status(Response.Status.NOT_FOUND).build());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

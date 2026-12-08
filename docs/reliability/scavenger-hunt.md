@@ -2,12 +2,16 @@
 
 Go back to the [Main README](../../README.md).
 
-### UserRepositoryImpl
+Seven different risks found in the code (the same pattern in several classes is one finding).
+Their status, the fixes and the failure modes are in the
+[reliability report](reliability-report.md).
 
-#### No timeout set for any query in `UserRepositoryImpl`
+### Repositories: `UserRepositoryImpl`, `HotelRepositoryImpl`, `RoomRepositoryImpl`
+
+#### No timeout on database queries
 
 __Category:__ `E` \
-__Code:__
+__Code:__ (the same pattern in all three repositories)
 
 ```java
   public Optional<User> findByEmail(String email) {
@@ -17,42 +21,18 @@ __Code:__
 }
 ```
 
-__Why is it dangerous:__ Depending on current and future implementations of db access can
-cause calls to block indefinitely \
-__Potential impact:__ thread starvation and degraded availability
+__Why is it dangerous:__ a slow or locked query blocks the request thread with no limit. \
+__Potential impact:__ thread starvation and degraded availability: one stuck query can take
+down unrelated requests.
 
-| Field        | Explanation                                                                                                          |
-|--------------|----------------------------------------------------------------------------------------------------------------------|
-| **Fault**    | [UserRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/auth/UserRepositoryImpl.java) |
-| **Error**    | Query potentially blocks indefinitely                                                                                |
-| **Failure**  | `408` or `504` error code                                                                                            |
-| **Severity** | High                                                                                                                 |
+| Field        | Explanation                                                                                                                                                                                                                                                                                                                                                                                                   |
+|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Fault**    | Queries without a timeout in [UserRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/auth/UserRepositoryImpl.java), [HotelRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/hotel/HotelRepositoryImpl.java) and [RoomRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/room/RoomRepositoryImpl.java) |
+| **Error**    | A query blocks for as long as the database holds it                                                                                                                                                                                                                                                                                                                                                           |
+| **Failure**  | The request hangs, and when the connection pool is exhausted other requests fail with `500`                                                                                                                                                                                                                                                                                                                   |
+| **Severity** | High                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### HotelRepositoryImpl
-
-#### No timeout set for any query in `HotelRepositoryImpl`
-
-__Category:__ `B`, `E` (historical concern; timeout already present) \
-__Code:__
-
-```java
-  public Optional<HotelRecord> findById(UUID id) {
-    return dsl.selectFrom(HOTELS)
-            .where(HOTELS.ID.eq(id))
-            .fetchOptional(record -> toHotel(record, fetchAmenities(id)));
-}
-```
-
-__Why is it dangerous:__ Depending on current and future implementations of db access can
-cause calls to block indefinitely \
-__Potential impact:__ thread starvation and degraded availability
-
-| Field        | Explanation                                                                                                             |
-|--------------|-------------------------------------------------------------------------------------------------------------------------|
-| **Fault**    | [HotelRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/hotel/HotelRepositoryImpl.java) |
-| **Error**    | Query potentially blocks indefinitely                                                                                   |
-| **Failure**  | `408` or `504` error code                                                                                               |
-| **Severity** | High                                                                                                                    |
 
 #### `add` method doesn't handle name conflict
 
@@ -94,36 +74,6 @@ documented HTTP 409 conflict response.
 | **Failure**  | `500` error code                                                                                                        |
 | **Severity** | Medium                                                                                                                  |
 
-### RoomRepositoryImpl
-
-#### No timeout set for any query in `RoomRepositoryImpl`
-
-__Category:__ `E`  \
-__Code:__
-
-```java
-  private Set<String> fetchAmenities(DSLContext context, UUID roomId) {
-    return context
-            .select(AMENITIES.NAME)
-            .from(ROOM_AMENITIES)
-            .join(AMENITIES)
-            .on(ROOM_AMENITIES.AMENITY_ID.eq(AMENITIES.ID))
-            .where(ROOM_AMENITIES.ROOM_ID.eq(roomId))
-            .fetchSet(AMENITIES.NAME);
-}
-```
-
-__Why is it dangerous:__ Depending on current and future implementations of db access can
-cause calls to block indefinitely \
-__Potential impact:__ thread starvation and degraded availability
-
-| Field        | Explanation                                                                                                          |
-|--------------|----------------------------------------------------------------------------------------------------------------------|
-| **Fault**    | [RoomRepositoryImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/room/RoomRepositoryImpl.java) |
-| **Error**    | Query potentially blocks indefinitely                                                                                |
-| **Failure**  | `408` or `504` error code                                                                                            |
-| **Severity** | High                                                                                                                 |
-
 ### GetRoomsParams
 
 #### No validation for enums in `GetRoomsParams`
@@ -157,7 +107,7 @@ __Potential impact:__ Wrong handling of invalid value which will confuse user
 |--------------|------------------------------------------------------------------------------------------------------------|
 | **Fault**    | [GetRoomsParams](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/room/GetRoomsParams.java) |
 | **Error**    | Enum types are not checked                                                                                 |
-| **Failure**  | `404` error code for validation error                                                                      |
+| **Failure**  | `404` instead of a validation error (`400`)                                                |
 | **Severity** | Medium                                                                                                     |
 
 ### AuthServiceImpl
@@ -196,39 +146,12 @@ used.
 | **Failure**  | User without account receives working token                                                                    |
 | **Severity** | High                                                                                                           |
 
-### RoomServiceImpl
+### HotelServiceImpl and RoomServiceImpl
 
-#### Offset calculation in `findPage` method may overflow int
-
-__Category:__ `C`, `A` \
-__Code:__
-
-```java
-  public RoomPage findPage(UUID hotelId, RoomSearchCriteria criteria) {
-    int offset = Math.multiplyExact(criteria.page(), criteria.limit());
-    return repository.findPage(hotelId, criteria, offset, criteria.limit());
-}
-```
-
-__Why is it dangerous:__ Pagination validation permits any non-negative `int` page and
-limits up to 100. For example, `page=2147483647&limit=100` passes those constraints but
-causes `Math.multiplyExact` to throw an unhandled `ArithmeticException`. \
-__Potential impact:__ Client-controlled pagination produces HTTP `500` instead of an
-explicit validation error.
-
-| Field        | Explanation                                                                                                    |
-|--------------|----------------------------------------------------------------------------------------------------------------|
-| **Fault**    | [RoomServiceImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/room/RoomServiceImpl.java) |
-| **Error**    | Offset calculation throws `ArithmeticException` due to int overflow                                            |
-| **Failure**  | `500` error code                                                                                               |
-| **Severity** | Medium                                                                                                         |
-
-### HotelServiceImpl
-
-#### Offset calculation in `search` method may overflow int
+#### Offset calculation for a page may overflow int
 
 __Category:__ `C`, `A` \
-__Code:__
+__Code:__ (the same in `HotelServiceImpl.search` and `RoomServiceImpl.findPage`)
 
 ```java
   public HotelSearchPage search(HotelSearchCriteria criteria) {
@@ -238,19 +161,65 @@ __Code:__
 }
 ```
 
-__Why is it dangerous:__ Pagination validation permits any non-negative `int` page and
-limits up to 100. For example, `page=2147483647&limit=100` passes those constraints but
-causes `Math.multiplyExact` to throw an unhandled `ArithmeticException`. \
-__Potential impact:__ Client-controlled pagination produces HTTP `500` instead of an
-explicit validation error.
+__Why is it dangerous:__ pagination validation permits any non-negative `int` page and limits
+up to 100. `page=2147483647&limit=100` passes those constraints, but `Math.multiplyExact`
+throws an unhandled `ArithmeticException`. \
+__Potential impact:__ client-controlled input produces `500` instead of a validation error.
 
-| Field        | Explanation                                                                                                       |
-|--------------|-------------------------------------------------------------------------------------------------------------------|
-| **Fault**    | [HotelServiceImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/hotel/HotelServiceImpl.java) |
-| **Error**    | Offset calculation throws `ArithmeticException` due to int overflow                                               |
-| **Failure**  | `500` error code                                                                                                  |
-| **Severity** | Medium                                                                                                            |
+| Field        | Explanation                                                                                                                                                                                                           |
+|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Fault**    | [HotelServiceImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/hotel/HotelServiceImpl.java) and [RoomServiceImpl](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/logic/room/RoomServiceImpl.java) multiply page and limit without an upper bound on the page |
+| **Error**    | `ArithmeticException` (int overflow)                                                                                                                                                                                  |
+| **Failure**  | `500` for a request that should get `400`                                                                                                                                                                             |
+| **Severity** | Medium                                                                                                                                                                                                                |
 
+### DatabaseErrorMapper (no mapper before the fix)
+
+#### An unreachable database is reported as an internal error
+
+__Category:__ `E` \
+__Code:__ before the fix there was no mapper for `org.jooq.exception.DataAccessException`, so
+every database exception, including a refused connection (SQLState `08001`) and a timeout
+after the retries, reached the client as the framework's default:
+
+```text
+HTTP/1.1 500 Internal Server Error
+```
+
+__Why is it dangerous:__ the client cannot tell a temporary outage from a bug, so it does not
+know that retrying later helps, and monitoring counts an outage as server errors. \
+__Potential impact:__ users see a generic error during every database restart or network
+failure.
+
+| Field        | Explanation                                                                                       |
+|--------------|---------------------------------------------------------------------------------------------------|
+| **Fault**    | No mapping for database exceptions that are temporary (lost connection, timeout)                  |
+| **Error**    | `DataAccessException` with a connection or timeout cause reaches the REST layer                  |
+| **Failure**  | `500` without a message for a temporary outage, instead of `503` with `Retry-After`              |
+| **Severity** | High                                                                                              |
+
+### HotelServiceImpl
+
+#### Total count and page are read in separate statements
+
+__Category:__ `D` \
+__Code:__
+
+```java
+    return new HotelSearchPage(
+            repository.search(criteria, offset, criteria.limit()), repository.count(criteria));
+```
+
+__Why is it dangerous:__ the page and the total are two queries without a common snapshot. A
+hotel created or deleted between them makes the total disagree with the items. \
+__Potential impact:__ the client may show a wrong number of pages or an empty last page.
+
+| Field        | Explanation                                                                                          |
+|--------------|------------------------------------------------------------------------------------------------------|
+| **Fault**    | Two independent reads in `HotelServiceImpl.search`                                                   |
+| **Error**    | `totalItems` and `items` come from different states of the database                                  |
+| **Failure**  | Wrong page count or an empty last page under concurrent changes                                      |
+| **Severity** | Low                                                                                                  |
 
 #### AI usage:
 

@@ -82,9 +82,16 @@ class EnumParamConverterProviderTest {
   }
 
   @Test
+  void convertsHotelSortByFromItsWireValue() {
+    var converter = converter(HotelSortBy.class);
+
+    assertEquals(HotelSortBy.PricePerNight, converter.fromString("PRICE_PER_NIGHT"));
+    assertEquals(HotelSortBy.Rating, converter.fromString("RATING"));
+  }
+
+  @Test
   void returnsNoConverterForOtherTypes() {
     assertNull(provider.getConverter(String.class, String.class, new Annotation[0]));
-    assertNull(provider.getConverter(HotelSortBy.class, HotelSortBy.class, new Annotation[0]));
   }
 
   private <T> ParamConverter<T> converter(Class<T> type) {

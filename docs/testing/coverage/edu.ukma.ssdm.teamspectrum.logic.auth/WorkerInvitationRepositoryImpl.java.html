@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WorkerInvitationRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.auth</a> &gt; <span class="el_source">WorkerInvitationRepositoryImpl.java</span></div><h1>WorkerInvitationRepositoryImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.auth;
+
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Users.USERS;
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.WorkerInvitations.WORKER_INVITATIONS;
+import static org.jooq.impl.DSL.excluded;
+import static org.jooq.impl.DSL.selectOne;
+
+import edu.ukma.ssdm.teamspectrum.db.jooq.enums.UserRole;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.UsersRecord;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.jooq.DSLContext;
+import org.jooq.Record1;
+import org.jooq.impl.DSL;
+
+@ApplicationScoped
+public class WorkerInvitationRepositoryImpl implements WorkerInvitationRepository {
+  private final DSLContext dsl;
+
+  @Inject
+  @SuppressFBWarnings(
+      value = &quot;EI_EXPOSE_REP2&quot;,
+      justification = &quot;DSLContext is an intentionally shared injected database dependency.&quot;)
+<span class="fc" id="L30">  public WorkerInvitationRepositoryImpl(DSLContext dsl) {</span>
+<span class="fc" id="L31">    this.dsl = dsl;</span>
+<span class="fc" id="L32">  }</span>
+
+  @Override
+  public void create(String email, String tokenHash, Instant createdAt, Instant expiresAt) {
+<span class="fc" id="L36">    OffsetDateTime creation = OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC);</span>
+<span class="fc" id="L37">    OffsetDateTime expiration = OffsetDateTime.ofInstant(expiresAt, ZoneOffset.UTC);</span>
+<span class="fc" id="L38">    dsl.insertInto(WORKER_INVITATIONS)</span>
+<span class="fc" id="L39">        .set(WORKER_INVITATIONS.ID, UUID.randomUUID())</span>
+<span class="fc" id="L40">        .set(WORKER_INVITATIONS.EMAIL, email)</span>
+<span class="fc" id="L41">        .set(WORKER_INVITATIONS.TOKEN_HASH, tokenHash)</span>
+<span class="fc" id="L42">        .set(WORKER_INVITATIONS.CREATED_AT, creation)</span>
+<span class="fc" id="L43">        .set(WORKER_INVITATIONS.EXPIRES_AT, expiration)</span>
+<span class="fc" id="L44">        .onConflict(WORKER_INVITATIONS.EMAIL)</span>
+<span class="fc" id="L45">        .where(WORKER_INVITATIONS.CONSUMED_AT.isNull().and(WORKER_INVITATIONS.REVOKED_AT.isNull()))</span>
+<span class="fc" id="L46">        .doUpdate()</span>
+<span class="fc" id="L47">        .set(WORKER_INVITATIONS.TOKEN_HASH, excluded(WORKER_INVITATIONS.TOKEN_HASH))</span>
+<span class="fc" id="L48">        .set(WORKER_INVITATIONS.CREATED_AT, creation)</span>
+<span class="fc" id="L49">        .set(WORKER_INVITATIONS.EXPIRES_AT, expiration)</span>
+<span class="fc" id="L50">        .execute();</span>
+<span class="fc" id="L51">  }</span>
+
+  @Override
+  public boolean isActive(String tokenHash, Instant now) {
+<span class="fc" id="L55">    return dsl.fetchExists(</span>
+<span class="fc" id="L56">        selectOne()</span>
+<span class="fc" id="L57">            .from(WORKER_INVITATIONS)</span>
+<span class="fc" id="L58">            .where(WORKER_INVITATIONS.TOKEN_HASH.eq(tokenHash))</span>
+<span class="fc" id="L59">            .and(WORKER_INVITATIONS.CONSUMED_AT.isNull())</span>
+<span class="fc" id="L60">            .and(WORKER_INVITATIONS.REVOKED_AT.isNull())</span>
+<span class="fc" id="L61">            .and(WORKER_INVITATIONS.EXPIRES_AT.gt(OffsetDateTime.ofInstant(now, ZoneOffset.UTC))));</span>
+  }
+
+  @Override
+  public User consumeAndRegister(String tokenHash, UUID userId, String passwordHash, Instant now) {
+<span class="fc" id="L66">    OffsetDateTime currentTime = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);</span>
+<span class="fc" id="L67">    return dsl.transactionResult(</span>
+        configuration -&gt; {
+<span class="fc" id="L69">          DSLContext tx = DSL.using(configuration);</span>
+<span class="fc" id="L70">          Record1&lt;String&gt; invitation =</span>
+<span class="fc" id="L71">              tx.update(WORKER_INVITATIONS)</span>
+<span class="fc" id="L72">                  .set(WORKER_INVITATIONS.CONSUMED_AT, currentTime)</span>
+<span class="fc" id="L73">                  .where(WORKER_INVITATIONS.TOKEN_HASH.eq(tokenHash))</span>
+<span class="fc" id="L74">                  .and(WORKER_INVITATIONS.CONSUMED_AT.isNull())</span>
+<span class="fc" id="L75">                  .and(WORKER_INVITATIONS.REVOKED_AT.isNull())</span>
+<span class="fc" id="L76">                  .and(WORKER_INVITATIONS.EXPIRES_AT.gt(currentTime))</span>
+<span class="fc" id="L77">                  .returningResult(WORKER_INVITATIONS.EMAIL)</span>
+<span class="fc" id="L78">                  .fetchOne();</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">          if (invitation == null) {</span>
+<span class="fc" id="L80">            throw new InvalidWorkerInvitationException();</span>
+          }
+<span class="fc" id="L82">          String email = invitation.value1();</span>
+
+<span class="fc" id="L84">          var userRecord = new UsersRecord(userId, email, passwordHash, UserRole.WORKER);</span>
+<span class="fc" id="L85">          int inserted =</span>
+<span class="fc" id="L86">              tx.insertInto(USERS).set(userRecord).onConflict(USERS.EMAIL).doNothing().execute();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">          if (inserted != 1) {</span>
+<span class="fc" id="L88">            throw new EmailAlreadyRegisteredException();</span>
+          }
+
+<span class="fc" id="L91">          return new User(userId, email, passwordHash, Role.WORKER);</span>
+        });
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

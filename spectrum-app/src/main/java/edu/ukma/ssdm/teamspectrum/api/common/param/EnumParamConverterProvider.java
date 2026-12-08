@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.api.common.param;
 
 import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import edu.ukma.ssdm.teamspectrum.api.hotel.HotelSortBy;
 import edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ext.ParamConverter;
@@ -19,6 +20,7 @@ public class EnumParamConverterProvider implements ParamConverterProvider {
   private static final Map<Class<?>, ParamConverter<?>> converters =
       Map.of(
           RoomSortBy.class, new EnumParamConverter<>(RoomSortBy.class),
+          HotelSortBy.class, new EnumParamConverter<>(HotelSortBy.class),
           SortOrder.class, new EnumParamConverter<>(SortOrder.class));
 
   @Override

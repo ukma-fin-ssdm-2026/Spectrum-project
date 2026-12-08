@@ -4,46 +4,56 @@ Go back to the [Main README](../../README.md).
 
 ### Current state
 
-At the moment, project is only tested with unit and integration tests (for repositories).
+Tests are JUnit 5 classes in `spectrum-app/src/test`, tagged by level so that CI can run each
+level as a separate step:
+
+| Tag           | Classes | What they test                                                                                                     |
+|---------------|---------|--------------------------------------------------------------------------------------------------------------------|
+| `unit`        | 26      | Services, factories, validation of request records, configuration, parameter converters (mocks, no database)        |
+| `integration` | 11      | HTTP-level `@QuarkusTest` tests of every controller; repository tests against PostgreSQL (the `compose.yaml` service locally, a service container in CI) |
+| `reliability` | 2       | Database timeouts and retries with injected failures; the response to a database timeout                            |
+
+The test plan with the test case IDs is [test-plan.md](../validation/test-plan.md); the
+reliability tests are described in the [reliability report](../reliability/reliability-report.md).
 
 ### Coverage summary
 
-Project has 89% test coverage.
+The [JaCoCo report](coverage/index.html) on `main` (`8ebf915`, 07.12.2026) shows **95.1%** of
+lines, 92.7% of instructions and 73.3% of branches covered.
 
-Rest don't need to be covered at the moment:
+What is not covered, and why:
 
-- classes which still aren't in use (
-  e.g. [Room](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/hotel/Room.java) )
-- classes added for
-  libraries ( [HotelPageResponse](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/hotel/HotelPageResponse.java)
-  added for correct openapi generation)
-- unused methods ( e.g. `hashCode`
-  in [ValidationError](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/common/error/ValidationError.java) )
+- `AdminBootstrap` (8 lines): the startup branches that create the administrator; they run
+  once at startup with real configuration and are checked by starting the application.
+- Generated methods of records and DTOs, such as `equals` and `hashCode` in
+  [ValidationError](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/common/error/ValidationError.java).
+- Classes that exist for the OpenAPI generation only, such as
+  [HotelPageResponse](../../spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api/hotel/HotelPageResponse.java).
+- Branches for database errors that need a real outage (most branches that are not covered).
+
+To cover first: branches of `RoomRepositoryImpl` and `UserRepositoryImpl` that handle conflicts
+and missing rows.
 
 ### Plans
 
-- **Unit:** All code in service layer should be covered, as well as request validation of
-  API layer.
-- **Integration:** HTTP-level tests for every endpoint, checking status codes, response
-  bodies, and error handling. Database integration tests when persistence is introduced.
-
-- **System and acceptance:** For each user story, acceptance scenarios
-  based on its criteria and to be linked to the test cases in the
-  [requirements traceability matrix](../requirements/rtm.md).
-
-- **Quality attributes:** When the relevant endpoints and infrastructure are implemented,
-  the k6 search load test (20 virtual users for 5 minutes, p95 at or below 2 s) should be
-  run,
-  a 100-request concurrent booking test, and automated invalid-request and access-control
-  checks. Described in [API quality attributes](../api/quality-attributes.md).
-  Property-based tests for sorting, filtering, and pagination;
+- **Unit:** every service and every validated request record.
+- **Integration:** every endpoint at HTTP level (status codes, bodies, errors) and every
+  repository against PostgreSQL.
+- **System and acceptance:** for each user story, the scenarios from its acceptance criteria,
+  linked to the test cases in the [requirements traceability matrix](../requirements/rtm.md).
+- **Quality attributes:** the k6 search load test for PERF-001 (TP-19: 20 virtual users,
+  p95 at or below 2 s) before a release; the usability test for USB-001 (TP-21) when bookings
+  exist; automated access-control checks for SEC-003 (TP-18). Described in
+  [API quality attributes](../api/quality-attributes.md).
 
 ### CI/CD
 
-All Unit and Integration should be run in CI/CD for all changes. \
-System and acceptance should be rerun in case of changes to corresponding module. \
-*NB*: Integrations can be turned off for each changes in case of runs being too long (
-e.g. >= 15 minutes)
+The [CI workflow](../../.github/workflows/ci.yml) runs on every push and every pull request to
+`main`, on the course's self-hosted runners, with a PostgreSQL service container. Its steps
+run, in order: Spotless (`spotless:check`), unit tests (`-Dgroups=unit`), integration tests
+(`-Dgroups=integration`), reliability tests (`-Dgroups=reliability`), SpotBugs and the coverage
+gate (`spotbugs:check jacoco:check`). The `checks` job is a required check for merging into
+`main`. SonarQube Cloud runs in a separate workflow ([sonar.yml](../../.github/workflows/sonar.yml)).
 
 ### Bonuses
 
@@ -52,16 +62,17 @@ e.g. >= 15 minutes)
 - **What:** the JaCoCo `check` goal fails the build when line coverage of the whole
   application (`BUNDLE`) is below **70%** (`spectrum-app/pom.xml`, `jacoco-maven-plugin`,
   rule `LINE` / `COVEREDRATIO` / `0.70`).
-- **Where it runs:** the "CI Test" workflow (`.github/workflows/github-actions-test.yml`) runs
-  `./mvnw -B verify` on every push and on every pull request to `main`, so a pull request
-  that lowers coverage below the threshold fails.
-- **Why 70%:** the committed report shows 71% line coverage. The threshold is set just below
-  the current value, so coverage cannot drop unnoticed, but it does not force tests for
-  code that is better covered at other levels: the controllers and the in-memory
-  repository stubs are planned for integration tests, and records and enums have no logic
-  to test. The threshold is raised as integration tests are added.
+- **Where it runs:** the step "Check static analysis and coverage" of the CI workflow
+  (`.github/workflows/ci.yml`, `jacoco:check`) on every push and every pull request to `main`;
+  the job is required for merging, so a pull request that lowers coverage below the threshold
+  cannot be merged.
+- **Why 70%:** the threshold was set in Lab 6 just below the coverage of that time (71%), so
+  that coverage could not drop unnoticed without forcing unit tests for code covered at other
+  levels. Coverage is now 95.1%; the threshold stays a floor, not a target.
 
 #### AI usage
 
-**Plans** section was drafted with LLM. The **Bonuses** section was drafted with LLM from
-`pom.xml` and the workflow configuration; reviewed in the pull request before merging.
+The **Plans** section and the first version of **Bonuses** were drafted with an LLM. The update of
+07.12.2026 (current state, coverage figures, CI steps) was drafted with an LLM (Claude Code)
+from the regenerated JaCoCo report, the test tags and `ci.yml`; the numbers were checked
+against the report and the workflow.

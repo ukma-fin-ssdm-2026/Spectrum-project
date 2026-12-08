@@ -1,0 +1,22 @@
+.date-picker-container {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.date-picker-field .react-datepicker-wrapper,
+.date-picker-field .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+
+.date-picker-field input {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .date-picker-container {
+    grid-template-columns: 1fr;
+  }
+}

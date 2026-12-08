@@ -1,0 +1,3 @@
+﻿# React web client
+src/main/webui/node_modules/
+*.tsbuildinfo

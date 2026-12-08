@@ -59,6 +59,39 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 - API source code: [`spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api`](spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api)
 - Swagger UI when running locally: `http://localhost:8080/api-docs`
 
+### Web client:
+
+The web client is a React app (Vite, TypeScript) in
+[`spectrum-app/src/main/webui`](spectrum-app/src/main/webui). The Maven build downloads Node,
+builds the client into `target/classes/META-INF/resources` and runs its tests, so the
+application serves it from `/` (`http://localhost:8080/` locally) and it is deployed together
+with the API.
+
+- **Everyone:** hotel search with filters, sorting and pages; hotel page with its rooms.
+- **Accounts:** registration and login; worker registration from an invitation link
+  (`/register/worker/?token=...`). The auth cookie is `HttpOnly`, so the client asks
+  `GET /v1/api/session` who is logged in, and `DELETE /v1/api/session` logs out.
+- **Worker and admin:** create a hotel, add and edit rooms. **Admin:** create worker invitations.
+- **Bookings:** the client turns booking on by itself when the OpenAPI spec has a
+  `/v1/api/bookings` collection with `POST`.
+- Forms are checked in Ukrainian before sending, and API validation errors are shown next to
+  the fields. Dates are typed as `дд.мм.рррр`.
+
+Development with hot reload: run the API (`./mvnw quarkus:dev`), then in `src/main/webui` run
+`npm install` and `npm run dev` and open `http://localhost:5173`; Vite proxies `/v1` and
+`/api-docs` to port 8080. Client tests: `npm test`. To skip the client in a Maven build, add
+`-Dskip.npm -Dskip.installnodenpm`.
+
+To log in as an administrator locally, start the app with `BOOTSTRAP_ADMIN_ENABLED=true`,
+`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`; the account is created at startup.
+Invitation links use `WORKER_REGISTRATION_URL` (default
+`http://localhost:8080/register/worker/`); keep the trailing slash.
+
+AI usage: the web client, its tests and the session endpoint were drafted with an LLM
+(Claude Code); the client tests and the backend tests run in the Maven build, and the flows
+were checked by hand in the browser (search, sorting, login as admin, client and worker,
+invitation, hotel and room creation, validation errors).
+
 ### Testing:
 
 - [Test coverage report](docs/testing/coverage/index.html)
@@ -150,6 +183,24 @@ $env:JAVA_TOOL_OPTIONS = "-Duser.timezone=Europe/Kyiv"
 cd spectrum-app
 .\mvnw quarkus:dev
 ```
+
+#### Administrator and worker accounts
+
+Registration creates `CLIENT` accounts only. To try the worker and administrator scenarios
+locally, set these variables before `quarkus:dev`; the administrator is created at startup
+if no administrator exists yet:
+
+```sh
+export BOOTSTRAP_ADMIN_ENABLED=true
+export BOOTSTRAP_ADMIN_EMAIL="admin@example.com"
+export BOOTSTRAP_ADMIN_PASSWORD="local-admin-password-123"
+```
+
+Then log in as the administrator, create an invitation with
+`POST /v1/api/admin/worker-invitations` (`{"email": "worker@example.com"}`) and open the
+returned `registrationUrl` (or send its token to `POST /v1/auth/register/worker` with a
+password) to create a worker. The link uses `WORKER_REGISTRATION_URL`
+(default `http://localhost:8080/register/worker`). See [API design](docs/api/api-design.md).
 
 ### Code Formatting
 

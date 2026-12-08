@@ -1,5 +1,7 @@
 ## Spectrum-project static analysis
 
+Go back to the [Main README](../../README.md).
+
 Performed at commit `c04ee0d1`
 
 ### Analyzer and configuration
