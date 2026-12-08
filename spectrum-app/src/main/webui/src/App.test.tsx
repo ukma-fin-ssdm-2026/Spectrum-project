@@ -90,6 +90,18 @@ describe("filter groups", () => {
     expect(screen.getByText(/1 USD = 40 UAH/)).toBeInTheDocument();
   });
 
+  it("shows USD hotel prices and converts a UAH filter to USD when the API catalog is in USD", async () => {
+    const usdSpec = { status: 200, body: { paths: { "/v1/api/hotels": { get: {} } }, components: { schemas: { Hotel: { properties: { priceCurrency: { enum: ["USD"] } } } } } } };
+    const usdHotel = { ...hotel, pricePerNight: 12.3, priceCurrency: "USD" };
+    const calls = mockApi({ ...baseRoutes, "GET /api-docs/openapi": usdSpec, "GET /v1/api/hotels": { status: 200, body: { items: [usdHotel], totalItems: 1, totalPages: 1, currentPage: 0, limit: 12 } }, "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": nbu });
+    renderAt("/?minPrice=400&maxPrice=800");
+    expect(await screen.findByText(/12\.30 USD.*492\.00 UAH/)).toBeInTheDocument();
+    const search = calls.find((call) => call.url.startsWith("/v1/api/hotels"))!;
+    expect(search.url).toContain("minPrice=10");
+    expect(search.url).toContain("maxPrice=20");
+    expect(screen.getByText(/1 USD = 40 UAH/)).toBeInTheDocument();
+  });
+
   it("explains when the NBU rate cannot be loaded", async () => {
     mockApi({ ...baseRoutes, "GET /v1/api/hotels": emptyPage, "GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange": { status: 503 } });
     renderAt("/?minPrice=10&currency=EUR");
@@ -138,5 +150,34 @@ describe("accounts and roles", () => {
     renderAt("/hotels/new");
     expect(await screen.findByText(/Створювати готелі/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Новий готель/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("bookings", () => {
+  const bookingSpec = { status: 200, body: { paths: { "/v1/api/hotels": { get: {} }, "/v1/api/bookings": { get: {}, post: {} }, "/v1/api/bookings/{bookingId}": { get: {}, put: {}, delete: {} } } } };
+  const pending = { bookingId: "b1", hotelId: "h1", roomId: "r1", checkIn: "2027-06-15", checkOut: "2027-06-17", status: "PENDING", totalPrice: 290, currency: "UAH" };
+  const page = { status: 200, body: { items: [pending], totalItems: 1, totalPages: 1, currentPage: 0, limit: 20 } };
+  const lookups = { "GET /v1/api/hotels/h1": { status: 200, body: hotel }, "GET /v1/api/hotels/h1/rooms/r1": { status: 200, body: { roomId: "r1", roomNumber: "101" } } };
+
+  it("lets a worker approve a pending booking and sends a JSON body", async () => {
+    const calls = mockApi({ "GET /v1/api/session": { status: 200, body: { email: "w@example.com", role: "WORKER" } }, "GET /api-docs/openapi": bookingSpec, "GET /v1/api/bookings": page, "PUT /v1/api/bookings/b1": { status: 200, body: { ...pending, status: "APPROVED" } }, ...lookups });
+    renderAt("/bookings");
+    expect(await screen.findByText("Grand Budapest")).toBeInTheDocument();
+    expect(screen.getByText("101")).toBeInTheDocument();
+    expect(screen.getByText("Очікує підтвердження")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Підтвердити" }));
+    expect(await screen.findByText("Бронювання підтверджено.")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")).toMatchObject({ url: "/v1/api/bookings/b1", body: {} });
+  });
+
+  it("lets a client cancel without an approve button", async () => {
+    const calls = mockApi({ "GET /v1/api/session": { status: 200, body: { email: "c@example.com", role: "CLIENT" } }, "GET /api-docs/openapi": bookingSpec, "GET /v1/api/bookings": page, "DELETE /v1/api/bookings/b1": { status: 200, body: { ...pending, status: "CANCELLED" } }, ...lookups });
+    renderAt("/bookings");
+    expect(await screen.findByRole("heading", { name: "Мої бронювання" })).toBeInTheDocument();
+    expect(await screen.findByText("Grand Budapest")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Підтвердити" })).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Скасувати" }));
+    expect(await screen.findByText("Бронювання скасовано.")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "DELETE")).toMatchObject({ url: "/v1/api/bookings/b1", body: { reason: null } });
   });
 });

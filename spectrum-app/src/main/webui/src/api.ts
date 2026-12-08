@@ -49,6 +49,7 @@ const statusMessages: Record<number, string> = {
   404: "Не знайдено.",
   409: "Такий запис уже існує.",
   410: "Посилання-запрошення вже недійсне.",
+  503: "Сервіс тимчасово недоступний. Спробуйте ще раз за кілька секунд.",
 };
 
 export function errorText(error: unknown): string {
@@ -79,6 +80,8 @@ export type Hotel = {
   address: Address;
   pictureUrl: string | null;
   pricePerNight: number | null;
+  /** Currency of pricePerNight; absent in APIs before bookings, where it was UAH. */
+  priceCurrency?: string;
   rating: number;
   amenities: string[];
 };
@@ -106,4 +109,6 @@ export type Booking = {
   checkIn: string;
   checkOut: string;
   status?: string;
+  totalPrice?: number;
+  currency?: string;
 };

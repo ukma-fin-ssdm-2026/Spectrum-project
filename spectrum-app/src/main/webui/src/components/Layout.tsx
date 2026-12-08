@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { isAdmin, isStaff, useSession } from "../session";
+import { isAdmin, isStaff, isWorker, useSession } from "../session";
 
 const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-button active" : "nav-button");
 
@@ -22,9 +22,9 @@ export function Layout() {
           <NavLink className={navClass} to="/" end>
             Готелі
           </NavLink>
-          {user && bookingApi ? (
+          {user && bookingApi && !isAdmin(user) ? (
             <NavLink className={navClass} to="/bookings">
-              Мої бронювання
+              {isWorker(user) ? "Бронювання" : "Мої бронювання"}
             </NavLink>
           ) : null}
           {isStaff(user) ? (

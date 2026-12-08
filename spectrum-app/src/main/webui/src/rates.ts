@@ -1,6 +1,6 @@
-// Exchange rates for the price filter. The API stores hotel prices in UAH and has no currency
-// parameter, so an amount typed in another currency is converted to UAH with the official
-// National Bank of Ukraine rate before it is sent.
+// Exchange rates for the price filter. The API keeps hotel prices in one catalog currency (USD
+// since bookings, UAH before) and has no currency parameter, so an amount typed in another
+// currency is converted to the catalog currency with the official National Bank of Ukraine rate.
 
 export const currencies = ["UAH", "USD", "EUR"] as const;
 export type Currency = (typeof currencies)[number];
@@ -41,6 +41,11 @@ export function toUah(amount: number, currency: Currency, rates: Rates): number 
 /** Amount in UAH → the given currency, rounded to cents. */
 export function fromUah(amount: number, currency: Currency, rates: Rates): number {
   return Math.round((amount / rates.perUnit[currency]) * 100) / 100;
+}
+
+/** Amount in one currency → another, through the NBU rates in UAH, rounded to cents. */
+export function convert(amount: number, from: Currency, to: Currency, rates: Rates): number {
+  return from === to ? amount : Math.round(((amount * rates.perUnit[from]) / rates.perUnit[to]) * 100) / 100;
 }
 
 export const isCurrency = (value: string | null): value is Currency =>

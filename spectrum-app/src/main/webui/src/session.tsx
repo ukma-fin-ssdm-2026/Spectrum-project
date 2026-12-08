@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Session } from "./api";
+import { isCurrency, type Currency } from "./rates";
 
 /** Booking endpoints found in the OpenAPI spec; bookings are being added to the API in parallel. */
 export type BookingApi = { collection: string; item: string | null };
@@ -7,6 +8,8 @@ export type BookingApi = { collection: string; item: string | null };
 type SessionState = {
   user: Session | null;
   bookingApi: BookingApi | null;
+  /** Currency of hotel prices and price filters in the API, read from its OpenAPI spec. */
+  catalogCurrency: Currency;
   loading: boolean;
   /** Asks the API who is logged in (the auth cookie is HttpOnly, so the client cannot read it). */
   refresh: () => Promise<void>;
@@ -23,9 +26,21 @@ export function findBookingApi(paths: string[], hasPost: (path: string) => boole
   return { collection, item: paths.find((p) => p.startsWith(collection + "/{")) ?? null };
 }
 
+type Spec = {
+  paths?: Record<string, Record<string, unknown>>;
+  components?: { schemas?: Record<string, { properties?: Record<string, { enum?: unknown[] }> }> };
+};
+
+/** The single value of Hotel.priceCurrency in the spec, or UAH for APIs without it. */
+export function findCatalogCurrency(spec: Spec): Currency {
+  const value = spec.components?.schemas?.Hotel?.properties?.priceCurrency?.enum?.[0];
+  return typeof value === "string" && isCurrency(value) ? value : "UAH";
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Session | null>(null);
   const [bookingApi, setBookingApi] = useState<BookingApi | null>(null);
+  const [catalogCurrency, setCatalogCurrency] = useState<Currency>("UAH");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -49,19 +64,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   useEffect(() => {
-    type Spec = { paths?: Record<string, Record<string, unknown>> };
     const loadSpec = api<Spec>("GET", "/api-docs/openapi?format=json")
       .then((spec) => {
         const paths = spec.paths ?? {};
         setBookingApi(findBookingApi(Object.keys(paths), (p) => Boolean(paths[p].post)));
+        setCatalogCurrency(findCatalogCurrency(spec));
       })
       .catch(() => setBookingApi(null));
     Promise.all([refresh(), loadSpec]).finally(() => setLoading(false));
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ user, bookingApi, loading, refresh, logout, toast, message }),
-    [user, bookingApi, loading, refresh, logout, toast, message],
+    () => ({ user, bookingApi, catalogCurrency, loading, refresh, logout, toast, message }),
+    [user, bookingApi, catalogCurrency, loading, refresh, logout, toast, message],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -73,4 +88,5 @@ export function useSession(): SessionState {
 }
 
 export const isStaff = (user: Session | null) => user?.role === "WORKER" || user?.role === "ADMIN";
+export const isWorker = (user: Session | null) => user?.role === "WORKER";
 export const isAdmin = (user: Session | null) => user?.role === "ADMIN";
