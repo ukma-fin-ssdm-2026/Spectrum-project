@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepository;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelSearchPage;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -36,8 +37,8 @@ class PaginationBoundaryTest {
 
   @Test
   void largestPageWhoseOffsetFitsIsAccepted() {
-    when(repository.search(any(), anyInt(), anyInt())).thenReturn(List.of());
-    when(repository.count(any())).thenReturn(0L);
+    when(repository.findPage(any(), anyInt(), anyInt()))
+        .thenReturn(new HotelSearchPage(List.of(), 0));
 
     given()
         .queryParam("page", maxPage)
@@ -48,7 +49,7 @@ class PaginationBoundaryTest {
         .statusCode(200)
         .body("items.size()", equalTo(0));
 
-    verify(repository).search(any(), eq(maxPage * maxLimit), eq(maxLimit));
+    verify(repository).findPage(any(), eq(maxPage * maxLimit), eq(maxLimit));
   }
 
   @Test
@@ -62,7 +63,7 @@ class PaginationBoundaryTest {
         .statusCode(400)
         .body("fields.path", hasItem("page"));
 
-    verify(repository, never()).search(any(), anyInt(), anyInt());
+    verify(repository, never()).findPage(any(), anyInt(), anyInt());
   }
 
   @Test
