@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
+
+## [0.4.0] - <2026-12-07>
+
+### Feature
+
+- Added booking APIs for clients to request, view, and cancel their own bookings and for workers to view, approve, and cancel bookings.
+- Added per-hotel booking settings for admins to configure pending booking expiration, check-in time, and time zone.
+- Pending bookings hold rooms for the requested dates. The expiration scheduler releases holds when bookings expire, and inventory transactions prevent overlapping bookings.
+- Hotel and room searches now use check-in and check-out dates to filter by room availability. Room results include available counts by room type.
+- Creating or updating a room can lower the hotel's listed nightly price or set it when no price exists.
+
 ## [0.3.1] - 2026-12-07
 
 ### Refactoring
@@ -13,14 +25,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.3.0] - 2026-11-15
 
-### Added
-- Administrator account created at startup (bootstrap)
+### Feature
+- Admin bootstrap
 - Worker invitation and registration
-- Generated jOOQ sources committed
+- generated jooq sources committed
 
 ## [0.2.0] - 2026-11-07
 
-### Added
+### Feature
 - Query and transaction timeouts to db calls
 - Retries with backoff for timeout exceptions
 - Timeouts and retry are provided through config

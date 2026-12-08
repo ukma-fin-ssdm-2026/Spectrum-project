@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingAvailability.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.common.db</a> &gt; <span class="el_source">BookingAvailability.java</span></div><h1>BookingAvailability.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.common.db;
+
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BOOKINGS;
+
+import edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.jooq.Condition;
+import org.jooq.Field;
+import org.jooq.impl.DSL;
+
+public final class BookingAvailability {
+  private BookingAvailability() {}
+
+  public static OffsetDateTime timestamp(Instant now) {
+<span class="fc" id="L20">    return now.atOffset(ZoneOffset.UTC);</span>
+  }
+
+  public static Condition live(Instant now) {
+<span class="fc" id="L24">    return BOOKINGS</span>
+        .STATUS
+<span class="fc" id="L26">        .eq(BookingStatus.APPROVED)</span>
+<span class="fc" id="L27">        .or(</span>
+            BOOKINGS
+                .STATUS
+<span class="fc" id="L30">                .eq(BookingStatus.PENDING)</span>
+<span class="fc" id="L31">                .and(BOOKINGS.EXPIRES_AT.isNull().or(BOOKINGS.EXPIRES_AT.gt(timestamp(now)))));</span>
+  }
+
+  public static Condition expired(Instant now) {
+<span class="nc" id="L35">    return BOOKINGS.STATUS.eq(BookingStatus.PENDING).and(BOOKINGS.EXPIRES_AT.le(timestamp(now)));</span>
+  }
+
+  public static Condition blocking(
+      Field&lt;UUID&gt; roomId, LocalDate checkIn, LocalDate checkOut, Instant now) {
+<span class="fc" id="L40">    return DSL.exists(</span>
+<span class="fc" id="L41">        DSL.selectOne()</span>
+<span class="fc" id="L42">            .from(BOOKINGS)</span>
+<span class="fc" id="L43">            .where(BOOKINGS.ROOM_ID.eq(roomId))</span>
+<span class="fc" id="L44">            .and(BOOKINGS.CHECK_IN.lt(checkOut))</span>
+<span class="fc" id="L45">            .and(BOOKINGS.CHECK_OUT.gt(checkIn))</span>
+<span class="fc" id="L46">            .and(live(now)));</span>
+  }
+
+  public static Condition blocking(
+      UUID roomId, LocalDate checkIn, LocalDate checkOut, Instant now) {
+<span class="fc" id="L51">    return blocking(DSL.val(roomId), checkIn, checkOut, now);</span>
+  }
+
+  public static Condition currentOrFuture(Field&lt;UUID&gt; roomId, Instant now) {
+<span class="fc" id="L55">    return DSL.exists(</span>
+<span class="fc" id="L56">        DSL.selectOne()</span>
+<span class="fc" id="L57">            .from(BOOKINGS)</span>
+<span class="fc" id="L58">            .where(BOOKINGS.ROOM_ID.eq(roomId))</span>
+<span class="fc" id="L59">            .and(BOOKINGS.CHECK_OUT_AT.gt(timestamp(now)))</span>
+<span class="fc" id="L60">            .and(live(now)));</span>
+  }
+
+  public static Condition currentOrFuture(UUID roomId, Instant now) {
+<span class="nc" id="L64">    return currentOrFuture(DSL.val(roomId), now);</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

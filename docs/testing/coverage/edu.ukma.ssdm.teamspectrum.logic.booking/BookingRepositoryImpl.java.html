@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">BookingRepositoryImpl.java</span></div><h1>BookingRepositoryImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BOOKINGS;
+import static edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability.timestamp;
+
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.BookingsRecord;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.BookingAvailability;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
+
+@ApplicationScoped
+<span class="fc" id="L19">public class BookingRepositoryImpl {</span>
+  public Optional&lt;InventoryIdentity&gt; findInventory(DSLContext tx, UUID bookingId) {
+<span class="fc" id="L21">    return tx.select(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)</span>
+<span class="fc" id="L22">        .from(BOOKINGS)</span>
+<span class="fc" id="L23">        .where(BOOKINGS.ID.eq(bookingId))</span>
+<span class="fc" id="L24">        .fetchOptional(row -&gt; new InventoryIdentity(row.value1(), row.value2()));</span>
+  }
+
+  public Optional&lt;BookingRecord&gt; findById(DSLContext tx, UUID bookingId) {
+<span class="fc" id="L28">    return tx.selectFrom(BOOKINGS)</span>
+<span class="fc" id="L29">        .where(BOOKINGS.ID.eq(bookingId))</span>
+<span class="fc" id="L30">        .fetchOptional(BookingRepositoryImpl::toBooking);</span>
+  }
+
+  public Optional&lt;BookingRecord&gt; findByIdForUpdate(DSLContext tx, UUID bookingId) {
+<span class="fc" id="L34">    return tx.selectFrom(BOOKINGS)</span>
+<span class="fc" id="L35">        .where(BOOKINGS.ID.eq(bookingId))</span>
+<span class="fc" id="L36">        .forUpdate()</span>
+<span class="fc" id="L37">        .fetchOptional(BookingRepositoryImpl::toBooking);</span>
+  }
+
+  public void insert(DSLContext tx, BookingRecord booking) {
+<span class="fc" id="L41">    tx.insertInto(BOOKINGS).set(toRow(booking)).execute();</span>
+<span class="fc" id="L42">  }</span>
+
+  public boolean hasOverlap(DSLContext tx, CreateBookingCommand command, Instant now) {
+<span class="fc" id="L45">    return tx.fetchExists(</span>
+<span class="fc" id="L46">        DSL.selectOne()</span>
+<span class="fc" id="L47">            .where(</span>
+<span class="fc" id="L48">                BookingAvailability.blocking(</span>
+<span class="fc" id="L49">                    command.roomId(), command.checkIn(), command.checkOut(), now)));</span>
+  }
+
+  public void persistLifecycle(DSLContext tx, BookingRecord booking) {
+<span class="fc" id="L53">    tx.update(BOOKINGS)</span>
+<span class="fc" id="L54">        .set(</span>
+            BOOKINGS.STATUS,
+<span class="fc" id="L56">            edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.valueOf(booking.status().name()))</span>
+<span class="fc" id="L57">        .set(BOOKINGS.APPROVED_AT, timestampOrNull(booking.approvedAt()))</span>
+<span class="fc" id="L58">        .set(BOOKINGS.CANCELLED_AT, timestampOrNull(booking.cancelledAt()))</span>
+<span class="fc" id="L59">        .set(BOOKINGS.CANCELLATION_REASON, booking.cancellationReason())</span>
+<span class="fc" id="L60">        .where(BOOKINGS.ID.eq(booking.id()))</span>
+<span class="fc" id="L61">        .execute();</span>
+<span class="fc" id="L62">  }</span>
+
+  public BookingPage findPage(
+      DSLContext tx,
+      UUID clientId,
+      BookingSearchCriteria criteria,
+      int offset,
+      int limit,
+      Instant now) {
+<span class="nc" id="L71">    Condition filter = pageFilter(clientId, criteria, now);</span>
+<span class="nc" id="L72">    long total =</span>
+<span class="nc" id="L73">        tx.selectCount().from(BOOKINGS).where(filter).fetchOptional(0, Long.class).orElse(0L);</span>
+<span class="nc" id="L74">    var rows =</span>
+<span class="nc" id="L75">        tx.selectFrom(BOOKINGS)</span>
+<span class="nc" id="L76">            .where(filter)</span>
+<span class="nc" id="L77">            .orderBy(BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.asc())</span>
+<span class="nc" id="L78">            .offset(offset)</span>
+<span class="nc" id="L79">            .limit(limit)</span>
+<span class="nc" id="L80">            .fetch(BookingRepositoryImpl::toBooking);</span>
+<span class="nc" id="L81">    return new BookingPage(rows, total);</span>
+  }
+
+  private static Condition pageFilter(UUID clientId, BookingSearchCriteria criteria, Instant now) {
+<span class="nc bnc" id="L85" title="All 2 branches missed.">    Condition filter = clientId == null ? DSL.trueCondition() : BOOKINGS.CLIENT_ID.eq(clientId);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">    if (criteria.hotelId() != null) filter = filter.and(BOOKINGS.HOTEL_ID.eq(criteria.hotelId()));</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">    if (criteria.roomId() != null) filter = filter.and(BOOKINGS.ROOM_ID.eq(criteria.roomId()));</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">    return criteria.status() == null ? filter : filter.and(statusFilter(criteria.status(), now));</span>
+  }
+
+  private static Condition statusFilter(BookingStatus status, Instant now) {
+<span class="nc bnc" id="L92" title="All 3 branches missed.">    return switch (status) {</span>
+      case PENDING -&gt;
+<span class="nc" id="L94">          BOOKINGS</span>
+              .STATUS
+<span class="nc" id="L96">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.PENDING)</span>
+<span class="nc" id="L97">              .and(BookingAvailability.live(now));</span>
+      case APPROVED -&gt;
+<span class="nc" id="L99">          BOOKINGS.STATUS.eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.APPROVED);</span>
+      case CANCELLED -&gt;
+<span class="nc" id="L101">          BOOKINGS</span>
+              .STATUS
+<span class="nc" id="L103">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
+<span class="nc" id="L104">              .or(BookingAvailability.expired(now));</span>
+    };
+  }
+
+  public int expireDueBookings(DSLContext tx, Instant now) {
+<span class="nc" id="L109">    return tx.update(BOOKINGS)</span>
+<span class="nc" id="L110">        .set(BOOKINGS.STATUS, edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
+<span class="nc" id="L111">        .set(BOOKINGS.CANCELLED_AT, BOOKINGS.EXPIRES_AT)</span>
+<span class="nc" id="L112">        .set(BOOKINGS.CANCELLATION_REASON, BookingPolicy.EXPIRATION_REASON)</span>
+<span class="nc" id="L113">        .where(BookingAvailability.expired(now))</span>
+<span class="nc" id="L114">        .execute();</span>
+  }
+
+  private static BookingRecord toBooking(BookingsRecord row) {
+<span class="fc" id="L118">    return new BookingRecord(</span>
+<span class="fc" id="L119">        row.getId(),</span>
+<span class="fc" id="L120">        row.getHotelId(),</span>
+<span class="fc" id="L121">        row.getRoomId(),</span>
+<span class="fc" id="L122">        row.getClientId(),</span>
+<span class="fc" id="L123">        row.getCheckIn(),</span>
+<span class="fc" id="L124">        row.getCheckOut(),</span>
+<span class="fc" id="L125">        BookingStatus.valueOf(row.getStatus().name()),</span>
+<span class="fc" id="L126">        instant(row.getCheckInAt()),</span>
+<span class="fc" id="L127">        instant(row.getCheckOutAt()),</span>
+<span class="fc" id="L128">        instant(row.getExpiresAt()),</span>
+<span class="fc" id="L129">        instant(row.getCreatedAt()),</span>
+<span class="fc" id="L130">        instant(row.getApprovedAt()),</span>
+<span class="fc" id="L131">        instant(row.getCancelledAt()),</span>
+<span class="fc" id="L132">        row.getCancellationReason(),</span>
+<span class="fc" id="L133">        row.getPricePerNight(),</span>
+<span class="fc" id="L134">        row.getCurrency(),</span>
+<span class="fc" id="L135">        row.getTotalPrice());</span>
+  }
+
+  private static BookingsRecord toRow(BookingRecord booking) {
+<span class="fc" id="L139">    var row = new BookingsRecord();</span>
+<span class="fc" id="L140">    row.setId(booking.id());</span>
+<span class="fc" id="L141">    row.setHotelId(booking.hotelId());</span>
+<span class="fc" id="L142">    row.setRoomId(booking.roomId());</span>
+<span class="fc" id="L143">    row.setClientId(booking.clientId());</span>
+<span class="fc" id="L144">    row.setCheckIn(booking.checkIn());</span>
+<span class="fc" id="L145">    row.setCheckOut(booking.checkOut());</span>
+<span class="fc" id="L146">    row.setStatus(</span>
+<span class="fc" id="L147">        edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.valueOf(booking.status().name()));</span>
+<span class="fc" id="L148">    row.setCheckInAt(timestamp(booking.checkInAt()));</span>
+<span class="fc" id="L149">    row.setCheckOutAt(timestamp(booking.checkOutAt()));</span>
+<span class="fc" id="L150">    row.setExpiresAt(timestampOrNull(booking.expiresAt()));</span>
+<span class="fc" id="L151">    row.setCreatedAt(timestamp(booking.createdAt()));</span>
+<span class="fc" id="L152">    row.setApprovedAt(timestampOrNull(booking.approvedAt()));</span>
+<span class="fc" id="L153">    row.setCancelledAt(timestampOrNull(booking.cancelledAt()));</span>
+<span class="fc" id="L154">    row.setCancellationReason(booking.cancellationReason());</span>
+<span class="fc" id="L155">    row.setPricePerNight(booking.pricePerNight());</span>
+<span class="fc" id="L156">    row.setCurrency(booking.currency());</span>
+<span class="fc" id="L157">    row.setTotalPrice(booking.totalPrice());</span>
+<span class="fc" id="L158">    return row;</span>
+  }
+
+  private static Instant instant(OffsetDateTime value) {
+<span class="fc bfc" id="L162" title="All 2 branches covered.">    return value == null ? null : value.toInstant();</span>
+  }
+
+  private static OffsetDateTime timestampOrNull(Instant value) {
+<span class="fc bfc" id="L166" title="All 2 branches covered.">    return value == null ? null : timestamp(value);</span>
+  }
+
+<span class="fc" id="L169">  public record InventoryIdentity(UUID hotelId, UUID roomId) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

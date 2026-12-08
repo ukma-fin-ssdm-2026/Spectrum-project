@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -21,20 +22,23 @@ class HotelServiceImplTest {
   @BeforeEach
   void setUp() {
     repository = Mockito.mock(HotelRepository.class);
-    service = new HotelServiceImpl(repository);
+    service =
+        new HotelServiceImpl(
+            repository,
+            Mockito.mock(edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.class));
   }
 
   @Test
   void searchRequestsTheRequestedPageFromRepository() {
     var criteria = criteria(new BigDecimal("100"), 4.0, 5.0, Set.of("wifi"), 2, 5);
     service.search(criteria);
-    verify(repository).search(criteria, 10, 5);
+    verify(repository).findPage(criteria, 10, 5);
   }
 
   @Test
   void searchReadsTotalMatchingCountFromRepository() {
     var criteria = criteria(null, null, null, Set.of(), 0, 10);
-    when(repository.count(criteria)).thenReturn(7L);
+    when(repository.findPage(criteria, 0, 10)).thenReturn(new HotelSearchPage(List.of(), 7L));
     var result = service.search(criteria);
     assertEquals(7, result.totalItems());
   }

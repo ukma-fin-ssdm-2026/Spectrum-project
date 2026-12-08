@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.RetryConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.RoomConfig;
 import edu.ukma.ssdm.teamspectrum.logic.common.NonNegativeDuration;
 import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import java.time.Duration;
@@ -86,6 +88,29 @@ class AppConfigTest {
   }
 
   @Test
+  void rejectsInvalidBookingBudgetsAndBatchSizes() {
+    var second = new PositiveDuration(Duration.ofSeconds(1));
+    var retry = retryConfig();
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BookingConfig(new PositiveDuration(Duration.ofNanos(1)), second, true, retry));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BookingConfig(second, new PositiveDuration(Duration.ofNanos(1)), true, retry));
+    assertThrows(
+        ArithmeticException.class,
+        () ->
+            new BookingConfig(second, new PositiveDuration(Duration.ofDays(200_000)), true, retry));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(null, second, true, retry));
+    assertThrows(NullPointerException.class, () -> new BookingConfig(second, null, true, retry));
+  }
+
+  private static RetryConfig retryConfig() {
+    var zero = nonNegativeMillis(0);
+    return new RetryConfig(0, zero, zero, 1, zero);
+  }
+
+  @Test
   void doesNotExposeJwtSecretWhenConfigurationIsPrinted() {
     var config =
         new AppConfig(
@@ -97,11 +122,16 @@ class AppConfigTest {
                 new PositiveDuration(Duration.ofSeconds(5)),
                 new PositiveDuration(Duration.ofSeconds(10)),
                 new RetryConfig(
-                    3,
-                    nonNegativeMillis(200),
-                    nonNegativeMillis(100),
-                    2,
-                    nonNegativeMillis(1000))));
+                    3, nonNegativeMillis(200), nonNegativeMillis(100), 2, nonNegativeMillis(1000))),
+            new BookingConfig(
+                new PositiveDuration(Duration.ofSeconds(1)),
+                new PositiveDuration(Duration.ofSeconds(10)),
+                true,
+                retryConfig()),
+            new RoomConfig(
+                new PositiveDuration(Duration.ofSeconds(1)),
+                new PositiveDuration(Duration.ofSeconds(10)),
+                retryConfig()));
     assertFalse(config.toString().contains("sensitive-test-secret"));
   }
 }

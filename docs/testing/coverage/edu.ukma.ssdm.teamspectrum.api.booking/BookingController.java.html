@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.booking</a> &gt; <span class="el_source">BookingController.java</span></div><h1>BookingController.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.booking;
+
+import edu.ukma.ssdm.teamspectrum.api.common.ServiceUnavailableResponse;
+import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
+import edu.ukma.ssdm.teamspectrum.api.common.parse.ParseResponses;
+import edu.ukma.ssdm.teamspectrum.api.common.parse.ParseResult;
+import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingActor;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingLookupResult;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingMutationResult;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingPageResult;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingService;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingStatus;
+import edu.ukma.ssdm.teamspectrum.logic.booking.CancelBookingCommand;
+import edu.ukma.ssdm.teamspectrum.logic.booking.CreateBookingCommand;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.BeanParam;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotAuthorizedException;
+import jakarta.ws.rs.NotSupportedException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import java.util.UUID;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+@Path(&quot;v1/api/bookings&quot;)
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+@RolesAllowed({Role.Values.CLIENT, Role.Values.WORKER})
+@Tag(name = &quot;Bookings&quot;, description = &quot;Booking requests, approval, and cancellation&quot;)
+@APIResponse(responseCode = &quot;401&quot;, description = &quot;Login required&quot;)
+@APIResponse(
+    responseCode = &quot;403&quot;,
+    description = &quot;Insufficient permissions or another client's booking&quot;)
+@APIResponse(
+    responseCode = &quot;503&quot;,
+    description = &quot;Inventory temporarily unavailable; retry the request&quot;)
+public class BookingController {
+  private final BookingService service;
+  private final JsonWebToken token;
+  private final BookingCommandFactory commands;
+  private final BookingActorFactory actors;
+  private final BookingSearchCriteriaFactory searches;
+
+  @Inject
+  public BookingController(
+      BookingService service,
+      JsonWebToken token,
+      BookingCommandFactory commands,
+      BookingActorFactory actors,
+<span class="fc" id="L69">      BookingSearchCriteriaFactory searches) {</span>
+<span class="fc" id="L70">    this.service = service;</span>
+<span class="fc" id="L71">    this.token = token;</span>
+<span class="fc" id="L72">    this.commands = commands;</span>
+<span class="fc" id="L73">    this.actors = actors;</span>
+<span class="fc" id="L74">    this.searches = searches;</span>
+<span class="fc" id="L75">  }</span>
+
+  @POST
+  @RolesAllowed(Role.Values.CLIENT)
+  @Operation(
+      summary = &quot;Request a booking&quot;,
+      description =
+          &quot;Clients can request an active, available room for a future stay. &quot;
+              + &quot;The booking starts in PENDING status and holds the room for the requested dates.&quot;)
+  @APIResponse(responseCode = &quot;400&quot;, description = &quot;Invalid request or stay dates&quot;)
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Hotel or room not found&quot;)
+  @APIResponse(
+      responseCode = &quot;409&quot;,
+      description = &quot;Room is inactive or unavailable, or check-in time has been reached&quot;)
+  @APIResponse(responseCode = &quot;415&quot;, description = &quot;Content-Type must be application/json&quot;)
+  @APIResponse(
+      responseCode = &quot;201&quot;,
+      description = &quot;Booking created with price and policy snapshots&quot;,
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = Booking.class)))
+  public Response create(@RequestBody(required = true) CreateBooking request) {
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">    return switch (commands.create(request)) {</span>
+<span class="fc" id="L99">      case ParseResult.Valid&lt;CreateBookingCommand&gt; valid -&gt;</span>
+<span class="fc" id="L100">          mutation(service.create(actor().userId(), valid.value()), Response.Status.CREATED);</span>
+<span class="nc" id="L101">      case ParseResult.Invalid&lt;CreateBookingCommand&gt; invalid -&gt;</span>
+<span class="nc" id="L102">          ParseResponses.badRequest(invalid.issues());</span>
+    };
+  }
+
+  @GET
+  @Operation(
+      summary = &quot;List bookings&quot;,
+      description =
+          &quot;Clients see their own bookings. Workers see all bookings. &quot;
+              + &quot;Results are paginated and can be filtered by hotel and booking status.&quot;)
+  @APIResponse(responseCode = &quot;400&quot;, description = &quot;Invalid filter or pagination parameter&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Paginated bookings&quot;,
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = BookingPageResponse.class)))
+  public Response list(
+      @QueryParam(&quot;hotelId&quot;) UUID hotelId,
+      @QueryParam(&quot;status&quot;) BookingStatus status,
+      @BeanParam PaginationParams pagination) {
+<span class="nc bnc" id="L124" title="All 2 branches missed.">    return switch (searches.create(hotelId, status, pagination)) {</span>
+<span class="nc" id="L125">      case ParseResult.Invalid&lt;BookingPageQuery&gt; invalid -&gt;</span>
+<span class="nc" id="L126">          ParseResponses.badRequest(invalid.issues());</span>
+<span class="nc" id="L127">      case ParseResult.Valid&lt;BookingPageQuery&gt; valid -&gt;</span>
+<span class="nc" id="L128">          page(</span>
+<span class="nc" id="L129">              service.findPage(</span>
+<span class="nc" id="L130">                  actor(), valid.value().criteria(), valid.value().offset(), valid.value().limit()),</span>
+              pagination);
+    };
+  }
+
+  private Response page(BookingPageResult result, PaginationParams pagination) {
+<span class="nc bnc" id="L136" title="All 2 branches missed.">    return switch (result) {</span>
+<span class="nc" id="L137">      case BookingPageResult.Success success -&gt;</span>
+<span class="nc" id="L138">          Response.ok(</span>
+                  new BookingPageResponse(
+<span class="nc" id="L140">                      success.page().bookings().stream().map(Booking::from).toList(),</span>
+<span class="nc" id="L141">                      success.page().total(),</span>
+                      pagination))
+<span class="nc" id="L143">              .build();</span>
+<span class="nc" id="L144">      case BookingPageResult.TemporarilyUnavailable ignored -&gt;</span>
+<span class="nc" id="L145">          ServiceUnavailableResponse.retryLater();</span>
+    };
+  }
+
+  @GET
+  @Path(&quot;/{bookingId}&quot;)
+  @Operation(
+      summary = &quot;Get a booking&quot;,
+      description = &quot;Clients can read their own bookings. Workers can read any booking.&quot;)
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Booking not found&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Booking details&quot;,
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = Booking.class)))
+  public Response get(@PathParam(&quot;bookingId&quot;) UUID bookingId) {
+<span class="pc bpc" id="L163" title="3 of 4 branches missed.">    return switch (service.findById(bookingId, actor())) {</span>
+<span class="fc" id="L164">      case BookingLookupResult.Found found -&gt; Response.ok(Booking.from(found.booking())).build();</span>
+<span class="nc" id="L165">      case BookingLookupResult.NotFound ignored -&gt;</span>
+<span class="nc" id="L166">          Response.status(Response.Status.NOT_FOUND).build();</span>
+<span class="nc" id="L167">      case BookingLookupResult.Forbidden ignored -&gt;</span>
+<span class="nc" id="L168">          Response.status(Response.Status.FORBIDDEN).build();</span>
+<span class="nc" id="L169">      case BookingLookupResult.TemporarilyUnavailable ignored -&gt;</span>
+<span class="nc" id="L170">          ServiceUnavailableResponse.retryLater();</span>
+    };
+  }
+
+  @PUT
+  @Path(&quot;/{bookingId}&quot;)
+  @RolesAllowed(Role.Values.WORKER)
+  @Operation(
+      summary = &quot;Approve a booking&quot;,
+      description =
+          &quot;Workers can change an unexpired PENDING booking to APPROVED. &quot;
+              + &quot;Repeating approval returns the existing approved booking. &quot;
+              + &quot;Send Content-Type: application/json with an empty body.&quot;)
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Booking not found&quot;)
+  @APIResponse(
+      responseCode = &quot;409&quot;,
+      description = &quot;The booking is cancelled or its approval deadline has passed&quot;)
+  @APIResponse(responseCode = &quot;415&quot;, description = &quot;Content-Type must be application/json&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Booking approved or already approved&quot;,
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = Booking.class)))
+  public Response approve(@PathParam(&quot;bookingId&quot;) UUID bookingId, @Context HttpHeaders headers) {
+<span class="fc" id="L196">    requireJsonContentType(headers);</span>
+<span class="fc" id="L197">    return mutation(service.approve(bookingId), Response.Status.OK);</span>
+  }
+
+  @DELETE
+  @Path(&quot;/{bookingId}&quot;)
+  @Operation(
+      summary = &quot;Cancel a booking&quot;,
+      description =
+          &quot;Clients can cancel their own PENDING or APPROVED bookings before check-in. &quot;
+              + &quot;Workers can cancel those bookings at any time. Cancellation releases the room &quot;
+              + &quot;and keeps the booking record with status CANCELLED. Repeating cancellation &quot;
+              + &quot;returns the existing cancelled booking. Send Content-Type: application/json &quot;
+              + &quot;with or without a body.&quot;)
+  @APIResponse(responseCode = &quot;400&quot;, description = &quot;Invalid JSON or reason exceeds 1000 characters&quot;)
+  @APIResponse(responseCode = &quot;404&quot;, description = &quot;Booking not found&quot;)
+  @APIResponse(responseCode = &quot;409&quot;, description = &quot;The client has reached the check-in cutoff&quot;)
+  @APIResponse(responseCode = &quot;415&quot;, description = &quot;Content-Type must be application/json&quot;)
+  @APIResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;Booking cancelled or already cancelled&quot;,
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = Booking.class)))
+  public Response cancel(
+      @PathParam(&quot;bookingId&quot;) UUID bookingId,
+      @Context HttpHeaders headers,
+      @RequestBody(
+              description = &quot;Optional cancellation reason of up to 1000 characters&quot;,
+              required = false,
+              content =
+                  @Content(
+                      mediaType = MediaType.APPLICATION_JSON,
+                      schema = @Schema(implementation = CancelBooking.class)))
+          CancelBooking request) {
+<span class="nc" id="L232">    requireJsonContentType(headers);</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">    return switch (commands.cancel(request)) {</span>
+<span class="nc" id="L234">      case ParseResult.Valid&lt;CancelBookingCommand&gt; valid -&gt;</span>
+<span class="nc" id="L235">          mutation(service.cancel(bookingId, actor(), valid.value()), Response.Status.OK);</span>
+<span class="nc" id="L236">      case ParseResult.Invalid&lt;CancelBookingCommand&gt; invalid -&gt;</span>
+<span class="nc" id="L237">          ParseResponses.badRequest(invalid.issues());</span>
+    };
+  }
+
+  private static void requireJsonContentType(HttpHeaders headers) {
+<span class="fc" id="L242">    MediaType mediaType = headers.getMediaType();</span>
+<span class="pc bpc" id="L243" title="2 of 4 branches missed.">    if (mediaType == null || !MediaType.APPLICATION_JSON_TYPE.isCompatible(mediaType)) {</span>
+<span class="nc" id="L244">      throw new NotSupportedException(&quot;Content-Type must be application/json&quot;);</span>
+    }
+<span class="fc" id="L246">  }</span>
+
+  private BookingActor actor() {
+<span class="pc bpc" id="L249" title="1 of 2 branches missed.">    return switch (actors.create(token.getSubject(), token.getGroups())) {</span>
+<span class="fc" id="L250">      case ParseResult.Valid&lt;BookingActor&gt; valid -&gt; valid.value();</span>
+<span class="nc" id="L251">      case ParseResult.Invalid&lt;BookingActor&gt; ignored -&gt;</span>
+<span class="nc" id="L252">          throw new NotAuthorizedException(&quot;Invalid token subject&quot;);</span>
+    };
+  }
+
+  private Response mutation(BookingMutationResult result, Response.Status successStatus) {
+<span class="pc bpc" id="L257" title="4 of 5 branches missed.">    return switch (result) {</span>
+<span class="fc" id="L258">      case BookingMutationResult.Success success -&gt;</span>
+<span class="fc" id="L259">          Response.status(successStatus).entity(Booking.from(success.booking())).build();</span>
+<span class="nc" id="L260">      case BookingMutationResult.NotFound ignored -&gt;</span>
+<span class="nc" id="L261">          Response.status(Response.Status.NOT_FOUND).build();</span>
+<span class="nc" id="L262">      case BookingMutationResult.Conflict ignored -&gt;</span>
+<span class="nc" id="L263">          Response.status(Response.Status.CONFLICT).build();</span>
+<span class="nc" id="L264">      case BookingMutationResult.Forbidden ignored -&gt;</span>
+<span class="nc" id="L265">          Response.status(Response.Status.FORBIDDEN).build();</span>
+<span class="nc" id="L266">      case BookingMutationResult.TemporarilyUnavailable ignored -&gt;</span>
+<span class="nc" id="L267">          ServiceUnavailableResponse.retryLater();</span>
+    };
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -67,7 +67,7 @@ public class UserRepositoryImpl implements UserRepository {
 <span class="fc" id="L67">            .onConflict(USERS.EMAIL)</span>
 <span class="fc" id="L68">            .doNothing()</span>
 <span class="fc" id="L69">            .queryTimeout(config.queryTimeoutSeconds())</span>
-<span class="fc bfc" id="L70" title="All 2 branches covered.">            .execute()</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">            .execute()</span>
         == 1;
   }
 

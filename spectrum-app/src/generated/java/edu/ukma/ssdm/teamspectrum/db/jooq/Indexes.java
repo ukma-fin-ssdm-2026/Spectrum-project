@@ -4,6 +4,7 @@
 package edu.ukma.ssdm.teamspectrum.db.jooq;
 
 
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.WorkerInvitations;
 
@@ -23,6 +24,9 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index BOOKINGS_CLIENT_CREATED_IDX = Internal.createIndex(DSL.name("bookings_client_created_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.CLIENT_ID, Bookings.BOOKINGS.CREATED_AT.desc(), Bookings.BOOKINGS.ID }, false);
+    public static final Index BOOKINGS_PENDING_EXPIRATION_IDX = Internal.createIndex(DSL.name("bookings_pending_expiration_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.EXPIRES_AT, Bookings.BOOKINGS.ROOM_ID }, false);
+    public static final Index BOOKINGS_ROOM_DATES_IDX = Internal.createIndex(DSL.name("bookings_room_dates_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.ROOM_ID, Bookings.BOOKINGS.CHECK_IN, Bookings.BOOKINGS.CHECK_OUT }, false);
     public static final Index ROOM_AMENITIES_AMENITY_ID_IDX = Internal.createIndex(DSL.name("room_amenities_amenity_id_idx"), RoomAmenities.ROOM_AMENITIES, new OrderField[] { RoomAmenities.ROOM_AMENITIES.AMENITY_ID }, false);
     public static final Index WORKER_INVITATIONS_PENDING_EMAIL_IDX = Internal.createIndex(DSL.name("worker_invitations_pending_email_idx"), WorkerInvitations.WORKER_INVITATIONS, new OrderField[] { WorkerInvitations.WORKER_INVITATIONS.EMAIL }, true);
 }

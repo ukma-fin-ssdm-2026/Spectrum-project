@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InventoryRetryPredicate.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">InventoryRetryPredicate.java</span></div><h1>InventoryRetryPredicate.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import java.sql.SQLException;
+import java.sql.SQLTimeoutException;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.function.Predicate;
+
+/** Inventory retries restart the whole transaction after contention or database timeouts. */
+<span class="fc" id="L12">public final class InventoryRetryPredicate implements Predicate&lt;Throwable&gt; {</span>
+<span class="fc" id="L13">  private static final Set&lt;String&gt; RETRYABLE_STATES =</span>
+<span class="fc" id="L14">      Set.of(&quot;40001&quot;, &quot;40P01&quot;, &quot;55P03&quot;, &quot;57014&quot;, &quot;25P04&quot;);</span>
+
+  @Override
+  public boolean test(Throwable failure) {
+<span class="pc bpc" id="L18" title="1 of 2 branches missed.">    if (interrupted(failure)) return false;</span>
+<span class="fc" id="L19">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+<span class="fc" id="L20">    boolean retryable = false;</span>
+<span class="pc bpc" id="L21" title="1 of 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">      if (cause instanceof InventoryDeadlineExceededException) return false;</span>
+<span class="fc bfc" id="L23" title="All 4 branches covered.">      if (cause instanceof SQLTimeoutException</span>
+<span class="fc" id="L24">          || (cause instanceof SQLException sql</span>
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">              &amp;&amp; sql.getSQLState() != null</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">              &amp;&amp; RETRYABLE_STATES.contains(sql.getSQLState()))) {</span>
+<span class="fc" id="L27">        retryable = true;</span>
+      }
+    }
+<span class="fc" id="L30">    return retryable;</span>
+  }
+
+  public static boolean interrupted(Throwable failure) {
+<span class="fc" id="L34">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+<span class="pc bpc" id="L35" title="1 of 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">      if (cause instanceof InterruptedException) return true;</span>
+    }
+<span class="fc" id="L38">    return false;</span>
+  }
+
+  public static boolean deadlineExceeded(Throwable failure) {
+<span class="nc" id="L42">    Set&lt;Throwable&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+<span class="nc bnc" id="L43" title="All 4 branches missed.">    for (Throwable cause = failure; cause != null &amp;&amp; visited.add(cause); cause = cause.getCause()) {</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">      if (cause instanceof InventoryDeadlineExceededException) return true;</span>
+    }
+<span class="nc" id="L46">    return false;</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

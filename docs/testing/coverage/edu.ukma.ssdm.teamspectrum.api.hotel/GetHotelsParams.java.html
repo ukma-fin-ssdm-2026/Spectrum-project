@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.api.hotel;
 
 import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
@@ -31,12 +32,12 @@ public record GetHotelsParams(
         LocalDate checkOut,
     @QueryParam(&quot;minPrice&quot;)
         @DecimalMin(&quot;0.0&quot;)
-        @Parameter(example = minPriceExample)
+        @Parameter(description = &quot;Minimum nightly rate in USD&quot;, example = minPriceExample)
         @Schema(examples = {minPriceExample})
         BigDecimal minPrice,
     @QueryParam(&quot;maxPrice&quot;)
         @DecimalMin(&quot;0.0&quot;)
-        @Parameter(example = maxPriceExample)
+        @Parameter(description = &quot;Maximum nightly rate in USD&quot;, example = maxPriceExample)
         @Schema(examples = {maxPriceExample})
         BigDecimal maxPrice,
     @QueryParam(&quot;minRating&quot;)
@@ -70,9 +71,17 @@ public record GetHotelsParams(
   static final int amenityMaxSize = 40;
   static final String amenitiesExample = &quot;Wi-Fi&quot;;
 
-<span class="fc" id="L73">  public GetHotelsParams {</span>
-<span class="fc bfc" id="L74" title="All 2 branches covered.">    amenities = amenities == null ? List.of() : List.copyOf(amenities);</span>
-<span class="fc" id="L75">  }</span>
+<span class="fc" id="L74">  public GetHotelsParams {</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">    amenities = amenities == null ? List.of() : List.copyOf(amenities);</span>
+<span class="fc" id="L76">  }</span>
+
+  @AssertTrue(
+      message = &quot;checkIn and checkOut must be supplied together, with checkOut after checkIn&quot;)
+  @Schema(hidden = true)
+  public boolean isDateRangeValid() {
+<span class="pc bpc" id="L82" title="5 of 8 branches missed.">    return checkIn == null &amp;&amp; checkOut == null</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        || checkIn != null &amp;&amp; checkOut != null &amp;&amp; checkOut.isAfter(checkIn);</span>
+  }
 
   public GetHotelsParams(
       String location,
@@ -83,9 +92,9 @@ public record GetHotelsParams(
       Double minRating,
       Double maxRating,
       List&lt;@Size(min = 2, max = amenityMaxSize) String&gt; amenities) {
-<span class="fc" id="L86">    this(</span>
+<span class="fc" id="L95">    this(</span>
         location, checkIn, checkOut, minPrice, maxPrice, minRating, maxRating, amenities, null,
         null);
-<span class="fc" id="L89">  }</span>
+<span class="fc" id="L98">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

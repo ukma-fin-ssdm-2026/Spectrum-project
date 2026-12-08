@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HotelBookingSettingsRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.hotelsettings</a> &gt; <span class="el_source">HotelBookingSettingsRepositoryImpl.java</span></div><h1>HotelBookingSettingsRepositoryImpl.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.hotelsettings;
+
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
+
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.HotelsRecord;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.UUID;
+import org.jooq.DSLContext;
+
+@ApplicationScoped
+public class HotelBookingSettingsRepositoryImpl implements HotelBookingSettingsRepository {
+  private final RetryingTransactions transactions;
+
+  @Inject
+<span class="nc" id="L18">  public HotelBookingSettingsRepositoryImpl(RetryingTransactions transactions) {</span>
+<span class="nc" id="L19">    this.transactions = transactions;</span>
+<span class="nc" id="L20">  }</span>
+
+  public HotelBookingSettingsResult findByHotelId(UUID hotelId) {
+<span class="nc" id="L23">    return transactions.execute(</span>
+<span class="nc" id="L24">        tx -&gt; findInTransaction(tx, hotelId),</span>
+        HotelBookingSettingsResult.TemporarilyUnavailable::new);
+  }
+
+  private static HotelBookingSettingsResult findInTransaction(DSLContext tx, UUID hotelId) {
+<span class="nc" id="L29">    var row = tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).fetchOne();</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">    return row == null</span>
+<span class="nc" id="L31">        ? new HotelBookingSettingsResult.NotFound()</span>
+<span class="nc" id="L32">        : new HotelBookingSettingsResult.Success(settings(row));</span>
+  }
+
+  public HotelBookingSettingsResult update(UUID hotelId, HotelBookingSettings settings) {
+<span class="nc" id="L36">    return transactions.execute(</span>
+<span class="nc" id="L37">        tx -&gt; updateInTransaction(tx, hotelId, settings),</span>
+        HotelBookingSettingsResult.TemporarilyUnavailable::new);
+  }
+
+  private static HotelBookingSettingsResult updateInTransaction(
+      DSLContext tx, UUID hotelId, HotelBookingSettings settings) {
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    if (tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).forUpdate().fetchOptional().isEmpty())</span>
+<span class="nc" id="L44">      return new HotelBookingSettingsResult.NotFound();</span>
+<span class="nc" id="L45">    tx.update(HOTELS)</span>
+<span class="nc" id="L46">        .set(HOTELS.PENDING_BOOKING_EXPIRATION_SECONDS, settings.pendingBookingExpirationSeconds())</span>
+<span class="nc" id="L47">        .set(HOTELS.CHECK_IN_TIME, settings.checkInTime())</span>
+<span class="nc" id="L48">        .set(HOTELS.TIME_ZONE, settings.timeZone())</span>
+<span class="nc" id="L49">        .where(HOTELS.ID.eq(hotelId))</span>
+<span class="nc" id="L50">        .execute();</span>
+<span class="nc" id="L51">    return new HotelBookingSettingsResult.Success(settings);</span>
+  }
+
+  private static HotelBookingSettings settings(HotelsRecord row) {
+<span class="nc" id="L55">    return new HotelBookingSettings(</span>
+<span class="nc" id="L56">        row.getPendingBookingExpirationSeconds(), row.getCheckInTime(), row.getTimeZone());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
