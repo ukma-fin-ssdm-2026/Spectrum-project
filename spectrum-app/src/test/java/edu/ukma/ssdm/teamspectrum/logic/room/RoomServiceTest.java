@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,8 @@ import static org.mockito.Mockito.when;
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
 import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchFail;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchSuccess;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -51,6 +54,7 @@ class RoomServiceTest {
   void runTransactionsInline() {
     when(transactions.execute(any())).thenAnswer(call -> run(call.getArgument(0)));
     when(transactions.execute(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
+    when(exchangeRates.ratesFor(Set.of())).thenReturn(new CurrencyFetchSuccess(Map.of()));
   }
 
   @Test
@@ -81,8 +85,9 @@ class RoomServiceTest {
         .thenReturn(Set.of("EUR"))
         .thenReturn(Set.of("EUR", "GBP"));
     when(exchangeRates.ratesFor(Set.of("EUR", "CAD")))
-        .thenReturn(Map.of("EUR", euroRate, "CAD", canadianDollarRate));
-    when(exchangeRates.ratesFor(Set.of("GBP"))).thenReturn(Map.of("GBP", poundRate));
+        .thenReturn(new CurrencyFetchSuccess(Map.of("EUR", euroRate, "CAD", canadianDollarRate)));
+    when(exchangeRates.ratesFor(Set.of("GBP")))
+        .thenReturn(new CurrencyFetchSuccess(Map.of("GBP", poundRate)));
     when(hotels.lockHotelForRoomMutation(tx, HOTEL_ID)).thenReturn(true);
     when(repository.insert(tx, HOTEL_ID, request)).thenReturn(Optional.of(room));
 
@@ -102,6 +107,34 @@ class RoomServiceTest {
         .recalculateStartingPrice(
             tx, HOTEL_ID, Map.of("EUR", euroRate, "CAD", canadianDollarRate, "GBP", poundRate));
     verify(repository).insert(tx, HOTEL_ID, request);
+  }
+
+  @Test
+  void updatesRoomWithoutRecalculatingHotelPriceWhenConcurrentCurrencyIsUnavailable() {
+    var request = new UpdateRoomCommand("102", null, null, null, null);
+    var price = Money.of(100, "USD");
+    var existing =
+        new RoomRecord(
+            ROOM_ID, HOTEL_ID, "101", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
+    var updated =
+        new RoomRecord(
+            ROOM_ID, HOTEL_ID, "102", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
+    when(hotels.foreignRoomCurrencies(tx, HOTEL_ID)).thenReturn(Set.of()).thenReturn(Set.of("GBP"));
+    when(hotels.lockHotelForRoomMutation(tx, HOTEL_ID)).thenReturn(true);
+    when(exchangeRates.ratesFor(Set.of("GBP"))).thenReturn(new CurrencyFetchFail());
+    when(repository.lockAndAdvanceBookingRevision(tx, HOTEL_ID, ROOM_ID))
+        .thenReturn(Optional.of(existing));
+    when(repository.update(tx, updated)).thenReturn(updated);
+
+    assertEquals(
+        new RoomMutationResult.Success(updated), service.update(HOTEL_ID, ROOM_ID, request));
+
+    var order = inOrder(hotels, exchangeRates, repository);
+    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
+    order.verify(exchangeRates).ratesFor(Set.of("GBP"));
+    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
+    order.verify(repository).update(tx, updated);
+    verify(hotels, never()).recalculateStartingPrice(any(), any(), any());
   }
 
   @Test

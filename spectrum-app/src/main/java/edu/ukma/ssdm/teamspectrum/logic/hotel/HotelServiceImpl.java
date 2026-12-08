@@ -2,6 +2,8 @@
 package edu.ukma.ssdm.teamspectrum.logic.hotel;
 
 import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchFail;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchSuccess;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -27,10 +29,30 @@ public class HotelServiceImpl implements HotelService {
     int offset = Math.multiplyExact(criteria.page(), criteria.limit());
     if (criteria.checkIn() != null
         && (criteria.minPrice() != null || criteria.maxPrice() != null)) {
-      var rates = exchangeRates.ratesFor(repository.activeForeignRoomCurrencies());
-      return repository.findPage(criteria, offset, criteria.limit(), rates);
+      return switch (exchangeRates.ratesFor(repository.activeForeignRoomCurrencies())) {
+        case CurrencyFetchSuccess(var rates) ->
+            repository.findPage(criteria, offset, criteria.limit(), rates);
+        case CurrencyFetchFail() ->
+            repository.findPage(withoutPriceBounds(criteria), offset, criteria.limit());
+      };
     }
     return repository.findPage(criteria, offset, criteria.limit());
+  }
+
+  private static HotelSearchCriteria withoutPriceBounds(HotelSearchCriteria criteria) {
+    return new HotelSearchCriteria(
+        criteria.location(),
+        criteria.checkIn(),
+        criteria.checkOut(),
+        null,
+        null,
+        criteria.minRating(),
+        criteria.maxRating(),
+        criteria.amenities(),
+        criteria.page(),
+        criteria.limit(),
+        criteria.sortBy(),
+        criteria.order());
   }
 
   @Override

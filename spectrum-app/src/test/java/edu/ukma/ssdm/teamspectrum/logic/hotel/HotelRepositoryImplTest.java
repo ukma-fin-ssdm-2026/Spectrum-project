@@ -348,7 +348,7 @@ class HotelRepositoryImplTest {
   }
 
   @Test
-  void reportsNoHotelPriceWhenAnActiveRoomCannotBeConverted() {
+  void preservesHotelPriceAndIgnoresDatedSearchPriceBoundsWhenRatesAreUnavailable() {
     when(exchangeRates.fetchRates(Currency.getInstance("GBP"), Set.of(Currency.getInstance("USD"))))
         .thenThrow(new ExchangeRateException("Unavailable"));
     var hotel = hotel("Unknown minimum", "Kyiv", "Podil", 100, 4.0, Set.of());
@@ -364,12 +364,6 @@ class HotelRepositoryImplTest {
             Set.of());
     assertInstanceOf(
         RoomMutationResult.Success.class, roomService.create(hotel.id(), unquotedRoom));
-    assertNull(repository.findById(hotel.id()).orElseThrow().pricePerNight());
-
-    var deactivate = new UpdateRoomCommand(null, null, null, RoomStatus.INACTIVE, null);
-    assertInstanceOf(
-        RoomMutationResult.Success.class,
-        roomService.update(hotel.id(), unquotedRoom.roomId(), deactivate));
     assertEquals(
         0,
         repository
@@ -378,11 +372,36 @@ class HotelRepositoryImplTest {
             .pricePerNight()
             .compareTo(BigDecimal.valueOf(100)));
 
-    var reactivate = new UpdateRoomCommand(null, null, null, RoomStatus.ACTIVE, null);
-    assertInstanceOf(
-        RoomMutationResult.Success.class,
-        roomService.update(hotel.id(), unquotedRoom.roomId(), reactivate));
-    assertNull(repository.findById(hotel.id()).orElseThrow().pricePerNight());
+    var checkIn = LocalDate.now().plusDays(1);
+    var priceBounds =
+        new HotelSearchCriteria(
+            "Kyiv",
+            checkIn,
+            checkIn.plusDays(1),
+            BigDecimal.valueOf(120),
+            BigDecimal.valueOf(150),
+            null,
+            null,
+            Set.of(),
+            0,
+            10);
+    assertEquals(1, hotelService.search(priceBounds).totalItems());
+
+    var newPrice = Money.of(80, "GBP");
+    var update = new UpdateRoomCommand(null, null, newPrice, null, null);
+    var updated =
+        assertInstanceOf(
+            RoomMutationResult.Success.class,
+            roomService.update(hotel.id(), unquotedRoom.roomId(), update));
+    assertEquals(newPrice, updated.room().pricePerNight());
+    assertEquals(
+        0,
+        repository
+            .findById(hotel.id())
+            .orElseThrow()
+            .pricePerNight()
+            .compareTo(BigDecimal.valueOf(100)));
+
     verify(exchangeRates, times(3))
         .fetchRates(Currency.getInstance("GBP"), Set.of(Currency.getInstance("USD")));
   }

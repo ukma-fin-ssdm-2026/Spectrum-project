@@ -1,6 +1,8 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.currency;
 
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchFail;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchSuccess;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
@@ -24,13 +26,17 @@ public class CatalogExchangeRates {
     this.rates = rates;
   }
 
-  /** Includes an entry with a null value for each unavailable currency. */
-  public Map<String, BigDecimal> ratesFor(Set<String> currencies) {
+  /** Returns rates to the catalog currency when every requested rate is available. */
+  public CurrencyFetchResult ratesFor(Set<String> currencies) {
     Map<String, BigDecimal> result = new HashMap<>();
     for (String currency : currencies) {
-      result.put(currency, rateFor(currency));
+      BigDecimal rate = rateFor(currency);
+      if (rate == null) {
+        return new CurrencyFetchFail();
+      }
+      result.put(currency, rate);
     }
-    return result;
+    return new CurrencyFetchSuccess(result);
   }
 
   private BigDecimal rateFor(String currency) {

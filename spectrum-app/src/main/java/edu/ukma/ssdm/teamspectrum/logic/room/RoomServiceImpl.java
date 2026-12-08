@@ -6,12 +6,12 @@ import static java.util.Objects.requireNonNullElse;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
 import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchSuccess;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -67,14 +67,15 @@ public class RoomServiceImpl implements RoomService {
         currencies.add(currency);
       }
     }
-    Map<String, BigDecimal> rates = new HashMap<>(exchangeRates.ratesFor(currencies));
+    if (!(exchangeRates.ratesFor(currencies) instanceof CurrencyFetchSuccess(var initialRates))) {
+      return mutateRoom(hotelId, operation);
+    }
+    var rates = new HashMap<>(initialRates);
     while (true) {
       try {
-        return transactions.execute(
+        return mutateRoom(
+            hotelId,
             tx -> {
-              if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
-                return new RoomMutationResult.NotFound();
-              }
               var missing = new HashSet<>(hotels.foreignRoomCurrencies(tx, hotelId));
               missing.removeAll(rates.keySet());
               if (!missing.isEmpty()) {
@@ -85,13 +86,28 @@ public class RoomServiceImpl implements RoomService {
                 hotels.recalculateStartingPrice(tx, hotelId, rates);
               }
               return result;
-            },
-            RoomMutationResult.TemporarilyUnavailable::new);
+            });
       } catch (MissingCatalogRates missing) {
         // A concurrent room write introduced a currency. Fetch it after releasing the hotel lock.
-        rates.putAll(exchangeRates.ratesFor(missing.currencies));
+        if (!(exchangeRates.ratesFor(missing.currencies)
+            instanceof CurrencyFetchSuccess(var additionalRates))) {
+          return mutateRoom(hotelId, operation);
+        }
+        rates.putAll(additionalRates);
       }
     }
+  }
+
+  private RoomMutationResult mutateRoom(
+      UUID hotelId, Function<DSLContext, RoomMutationResult> operation) {
+    return transactions.execute(
+        tx -> {
+          if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
+            return new RoomMutationResult.NotFound();
+          }
+          return operation.apply(tx);
+        },
+        RoomMutationResult.TemporarilyUnavailable::new);
   }
 
   private static final class MissingCatalogRates extends RuntimeException {
