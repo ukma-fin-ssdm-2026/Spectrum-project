@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.room</a> &gt; <span class="el_source">RoomType.java</span></div><h1>RoomType.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.room;
+
+import edu.ukma.ssdm.teamspectrum.api.room.RoomType.Values;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+<span class="fc" id="L7">@Schema(</span>
+    description = &quot;Room accommodation type&quot;,
+    enumeration = {Values.Single, Values.Double, Values.Suite})
+public enum RoomType {
+<span class="fc" id="L11">  SINGLE(Values.Single),</span>
+<span class="fc" id="L12">  DOUBLE(Values.Double),</span>
+<span class="fc" id="L13">  SUITE(Values.Suite);</span>
+
+  private final String value;
+
+<span class="fc" id="L17">  RoomType(String value) {</span>
+<span class="fc" id="L18">    this.value = value;</span>
+<span class="fc" id="L19">  }</span>
+
+  @Override
+  public String toString() {
+<span class="fc" id="L23">    return value;</span>
+  }
+
+<span class="nc" id="L26">  public static class Values {</span>
+    public static final String Single = &quot;SINGLE&quot;;
+    public static final String Double = &quot;DOUBLE&quot;;
+    public static final String Suite = &quot;SUITE&quot;;
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
