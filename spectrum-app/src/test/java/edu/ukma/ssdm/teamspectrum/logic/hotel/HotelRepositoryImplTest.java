@@ -1,7 +1,6 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.hotel;
 
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
@@ -61,7 +60,15 @@ class HotelRepositoryImplTest {
     dsl.deleteFrom(ROOM_AMENITIES).execute();
     dsl.deleteFrom(ROOMS).execute();
     dsl.deleteFrom(HOTELS).execute();
-    dsl.deleteFrom(AMENITIES).execute();
+  }
+
+  @Test
+  void getAmenitiesReturnsEntireCatalogInNameOrder() {
+    List<String> items =
+        given().get("/v1/api/hotels/amenities").then().statusCode(200).extract().path("items");
+    assertEquals(20, items.size());
+    assertEquals(items.stream().sorted().toList(), items);
+    assertTrue(items.containsAll(List.of("pool", "sauna", "wifi")));
   }
 
   @Test

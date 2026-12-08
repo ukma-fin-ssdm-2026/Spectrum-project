@@ -36,6 +36,17 @@
           }
         }
       },
+      "AmenitiesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "AuthResponse" : {
         "type" : "object",
         "properties" : {
@@ -755,6 +766,7 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 21474836,
             "minimum" : 0,
             "default" : 0
           }
@@ -1092,6 +1104,7 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 21474836,
             "minimum" : 0,
             "default" : 0
           }
@@ -1181,6 +1194,24 @@
         "security" : [ {
           "SecurityScheme" : [ "WORKER", "ADMIN" ]
         } ]
+      }
+    },
+    "/v1/api/hotels/amenities" : {
+      "get" : {
+        "summary" : "Fetch all amenities",
+        "tags" : [ "Hotels" ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AmenitiesResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/api/hotels/{hotelId}" : {
@@ -1391,6 +1422,7 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 21474836,
             "minimum" : 0,
             "default" : 0
           }
@@ -1791,7 +1823,7 @@
   },
   "info" : {
     "title" : "spectrum-app API",
-    "version" : "0.3.0"
+    "version" : "0.4.1"
   },
   "servers" : [ {
     "url" : "http://localhost:8080",

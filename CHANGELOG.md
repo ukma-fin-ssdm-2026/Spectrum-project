@@ -16,6 +16,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Pending bookings hold rooms for the requested dates; an expiration scheduler releases expired holds, and inventory transactions prevent overlapping bookings.
 - Hotel and room searches use check-in and check-out dates to filter by availability; room results include available counts by room type.
 - React web client served by the API: hotel search with a date calendar and filters, hotel page with rooms and booking, "My bookings" with cancellation, booking approval for workers, room management with an amenity picker, invitations for administrators.
+- Amenities API
 
 ### Changed
 
