@@ -63,6 +63,7 @@ class AuthServiceImplTest {
     when(userFactory.normalizeEmail(email)).thenReturn(email);
     when(userFactory.create(email, password)).thenReturn(user);
     when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
+    when(userRepository.add(user)).thenReturn(true);
 
     var logger = Logger.getLogger(AuthServiceImpl.class.getName());
     var previousLevel = logger.getLevel();
@@ -94,6 +95,22 @@ class AuthServiceImplTest {
 
     assertFalse(
         logged.toString().contains(password), "Register logs must not contain the user's password");
+  }
+
+  @Test
+  void registerThrowsAndIssuesNoTokenWhenTheInsertDoesNothing() {
+    // A concurrent registration with the same email inserted first.
+    var user = new User(UUID.randomUUID(), "person@example.com", "hash", Role.CLIENT);
+    var password = "password123456";
+    when(userFactory.normalizeEmail(user.email())).thenReturn(user.email());
+    when(userFactory.create(user.email(), password)).thenReturn(user);
+    when(userRepository.findByEmail(user.email())).thenReturn(Optional.empty());
+    when(userRepository.add(user)).thenReturn(false);
+
+    assertThrows(
+        EmailAlreadyRegisteredException.class,
+        () -> service.register(new RegisterRequest(user.email(), password)));
+    verifyNoInteractions(tokenFactory);
   }
 
   @Test

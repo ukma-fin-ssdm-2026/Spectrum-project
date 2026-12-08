@@ -36,11 +36,13 @@ public class AuthServiceImpl implements AuthService {
     User user = userFactory.create(email, request.password());
     if (userRepository.findByEmail(user.email()).isPresent()) {
       throw new EmailAlreadyRegisteredException();
-    } else {
-      userRepository.add(user);
-      logger.debug("Registered user: {}", user.email());
-      return tokenFactory.create(user);
     }
+    // A concurrent registration with the same email may insert first; then no token is issued.
+    if (!userRepository.add(user)) {
+      throw new EmailAlreadyRegisteredException();
+    }
+    logger.debug("Registered user: {}", user.email());
+    return tokenFactory.create(user);
   }
 
   public IssuedToken login(LoginRequest request) {

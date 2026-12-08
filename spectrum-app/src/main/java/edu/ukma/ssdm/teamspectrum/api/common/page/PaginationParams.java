@@ -7,5 +7,10 @@ import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.QueryParam;
 
 public record PaginationParams(
-    @QueryParam("page") @DefaultValue("0") @Min(0) int page,
-    @QueryParam("limit") @DefaultValue("10") @Min(1) @Max(100) int limit) {}
+    @QueryParam("page") @DefaultValue("0") @Min(0) @Max(maxPage) int page,
+    @QueryParam("limit") @DefaultValue("10") @Min(1) @Max(maxLimit) int limit) {
+  static final int maxLimit = 100;
+
+  /** The offset is page × limit, so a larger page would not fit into an int. */
+  static final int maxPage = Integer.MAX_VALUE / maxLimit;
+}
