@@ -19,6 +19,7 @@ import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelAddress;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelMutationResult;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRecord;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelSearchPage;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -26,12 +27,15 @@ import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 @TestProfile(HotelControllerTest.HotelTestProfile.class)
@@ -151,6 +155,29 @@ class HotelControllerTest {
         .post(hotelsPath)
         .then()
         .statusCode(409);
+  }
+
+  // The values documented in the OpenAPI spec (RATING, PRICE_PER_NIGHT) must be accepted
+  @ParameterizedTest
+  @ValueSource(strings = {"RATING", "PRICE_PER_NIGHT"})
+  void getHotelsAcceptsDocumentedSortValues(String sortBy) {
+    when(hotelService.search(any())).thenReturn(new HotelSearchPage(List.of(), 0));
+
+    given()
+        .queryParam("sortBy", sortBy)
+        .queryParam("sortOrder", "ASC")
+        .when()
+        .get(hotelsPath)
+        .then()
+        .statusCode(200)
+        .body("totalItems", equalTo(0));
+  }
+
+  @Test
+  void getHotelsRejectsUnknownSortValueWithBadRequest() {
+    given().queryParam("sortBy", "NAME").when().get(hotelsPath).then().statusCode(400);
+
+    verify(hotelService, never()).search(any());
   }
 
   // Issued by the same factory as login, so the test also checks that login tokens are accepted

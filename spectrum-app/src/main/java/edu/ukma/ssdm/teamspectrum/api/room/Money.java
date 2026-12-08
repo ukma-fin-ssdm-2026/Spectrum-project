@@ -10,7 +10,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 public record Money(
     @NotNull @Positive @DecimalMax(maxAmountExample) @Schema(examples = {amountExample})
         BigDecimal amount,
-    @NotBlank(message = "Currency can't be empty")
+    @NotBlank(message = "{spectrum.currency.required}")
         @Size(min = currencySize, max = currencySize)
         @KnownCurrency
         @Schema(

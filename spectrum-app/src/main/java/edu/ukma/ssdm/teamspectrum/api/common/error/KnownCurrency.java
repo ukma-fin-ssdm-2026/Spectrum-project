@@ -21,7 +21,7 @@ import java.lang.annotation.Target;
 })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface KnownCurrency {
-  String message() default "must be a supported currency code";
+  String message() default "{spectrum.currency.known}";
 
   Class<?>[] groups() default {};
 

@@ -59,12 +59,46 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 - API source code: [`spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api`](spectrum-app/src/main/java/edu/ukma/ssdm/teamspectrum/api)
 - Swagger UI when running locally: `http://localhost:8080/api-docs`
 
+### Web client:
+
+The web client is a React app (Vite, TypeScript) in
+[`spectrum-app/src/main/webui`](spectrum-app/src/main/webui). The Maven build downloads Node,
+builds the client into `target/classes/META-INF/resources` and runs its tests, so the
+application serves it from `/` (`http://localhost:8080/` locally) and it is deployed together
+with the API.
+
+- **Everyone:** hotel search with filters, sorting and pages; hotel page with its rooms.
+- **Accounts:** registration and login; worker registration from an invitation link
+  (`/register/worker/?token=...`). The auth cookie is `HttpOnly`, so the client asks
+  `GET /v1/api/session` who is logged in, and `DELETE /v1/api/session` logs out.
+- **Worker and admin:** create a hotel, add and edit rooms. **Admin:** create worker invitations.
+- **Bookings:** the client turns booking on by itself when the OpenAPI spec has a
+  `/v1/api/bookings` collection with `POST`.
+- Forms are checked in Ukrainian before sending, and API validation errors are shown next to
+  the fields. Dates are typed as `дд.мм.рррр`.
+
+Development with hot reload: run the API (`./mvnw quarkus:dev`), then in `src/main/webui` run
+`npm install` and `npm run dev` and open `http://localhost:5173`; Vite proxies `/v1` and
+`/api-docs` to port 8080. Client tests: `npm test`. To skip the client in a Maven build, add
+`-Dskip.npm -Dskip.installnodenpm`.
+
+To log in as an administrator locally, start the app with `BOOTSTRAP_ADMIN_ENABLED=true`,
+`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`; the account is created at startup.
+Invitation links use `WORKER_REGISTRATION_URL` (default
+`http://localhost:8080/register/worker/`); keep the trailing slash.
+
+AI usage: the web client, its tests and the session endpoint were drafted with an LLM
+(Claude Code); the client tests and the backend tests run in the Maven build, and the flows
+were checked by hand in the browser (search, sorting, login as admin, client and worker,
+invitation, hotel and room creation, validation errors).
+
 ### Testing:
 
 - [Test coverage report](docs/testing/coverage/index.html)
 - [Debugging log](docs/testing/debugging-log.md)
 - [Testing strategy](docs/testing/testing-strategy.md)
 - [Testing plan](docs/validation/test-plan.md)
+- [Review log](docs/validation/review-log.md)
 
 ### Code quality:
 
@@ -80,6 +114,12 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 
 - [Reliability report](docs/reliability/reliability-report.md)
 - [Scavenger hunt](docs/reliability/scavenger-hunt.md)
+
+### CI/CD metrics:
+
+- [DORA summary](docs/ci-cd/dora-summary.md)
+- [Raw run data](docs/ci-cd/metrics-raw.md)
+- [Evidence](docs/ci-cd/evidence/)
 
 
 ### How to run locally:
