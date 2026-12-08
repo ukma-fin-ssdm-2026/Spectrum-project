@@ -108,6 +108,7 @@ components:
       required:
       - pendingBookingExpiration
       - checkInTime
+      - checkOutTime
       - timeZone
       properties:
         pendingBookingExpiration:
@@ -118,6 +119,10 @@ components:
           type: string
           examples:
           - 15:00
+        checkOutTime:
+          type: string
+          examples:
+          - 11:00
         timeZone:
           type: string
           examples:

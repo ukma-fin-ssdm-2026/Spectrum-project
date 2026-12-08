@@ -165,11 +165,13 @@ curl -i -X DELETE "$BASE_URL/v1/api/bookings/$BOOKING_ID" \
 # ADMIN configures policy independently for each hotel.
 curl -i -X PUT "$BASE_URL/v1/api/hotels/$HOTEL_ID/booking-settings" \
   -H 'Content-Type: application/json' -b cookies.txt \
-  -d '{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","timeZone":"Europe/Kyiv"}'
+  -d '{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","checkOutTime":"11:00","timeZone":"Europe/Kyiv"}'
 ```
 
 Save the worker's login cookie in `worker-cookies.txt` for the approval example. Approval and
 cancellation both require the JSON header, including when the body is empty. A successful
 response returns the booking with status `APPROVED` or `CANCELLED`. Repeating approval on an
 approved booking or cancellation on a cancelled booking returns the existing booking.
-Policy changes apply to future bookings and existing bookings retain their snapshots.
+The PUT request requires `checkOutTime` in the hotel's local time. It must be at or before
+`checkInTime`. The default is 11:00. Policy changes apply to future bookings and existing
+bookings retain their snapshots.

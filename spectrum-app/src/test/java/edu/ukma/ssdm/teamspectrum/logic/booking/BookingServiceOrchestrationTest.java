@@ -70,7 +70,8 @@ class BookingServiceOrchestrationTest {
         HotelBookingSettingsResult.TemporarilyUnavailable.class, settings.findByHotelId(id));
     assertInstanceOf(
         HotelBookingSettingsResult.TemporarilyUnavailable.class,
-        settings.update(id, new HotelBookingSettings(3600, LocalTime.NOON, "UTC")));
+        settings.update(
+            id, new HotelBookingSettings(3600, LocalTime.NOON, LocalTime.of(11, 0), "UTC")));
   }
 
   @Test

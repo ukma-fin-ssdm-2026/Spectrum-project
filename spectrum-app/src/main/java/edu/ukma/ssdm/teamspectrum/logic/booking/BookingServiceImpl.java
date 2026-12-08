@@ -72,6 +72,7 @@ public class BookingServiceImpl implements BookingService {
             physicalRoom.active(),
             settings.pendingBookingExpirationSeconds(),
             settings.checkInTime(),
+            settings.checkOutTime(),
             settings.timeZone(),
             physicalRoom.pricePerNight(),
             physicalRoom.currency());

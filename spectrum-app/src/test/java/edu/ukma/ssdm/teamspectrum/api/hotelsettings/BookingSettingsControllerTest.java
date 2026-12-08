@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
@@ -38,10 +39,10 @@ class BookingSettingsControllerTest {
   private static final String BASE = "/v1/api/hotels/" + HOTEL + "/booking-settings";
   private static final String REQUEST =
       """
-      {"pendingBookingExpiration":"PT24H","checkInTime":"15:00","timeZone":"Europe/Kyiv"}
+      {"pendingBookingExpiration":"PT24H","checkInTime":"15:00","checkOutTime":"11:00","timeZone":"Europe/Kyiv"}
       """;
   private static final HotelBookingSettings SETTINGS =
-      new HotelBookingSettings(86400, LocalTime.of(15, 0), "Europe/Kyiv");
+      new HotelBookingSettings(86400, LocalTime.of(15, 0), LocalTime.of(11, 0), "Europe/Kyiv");
   @InjectMock HotelBookingSettingsService service;
 
   @Test
@@ -54,6 +55,7 @@ class BookingSettingsControllerTest {
         .statusCode(200)
         .body("pendingBookingExpiration", equalTo("PT24H"))
         .body("checkInTime", equalTo("15:00"))
+        .body("checkOutTime", equalTo("11:00"))
         .body("timeZone", equalTo("Europe/Kyiv"));
   }
 
@@ -97,12 +99,12 @@ class BookingSettingsControllerTest {
   @ValueSource(
       strings = {
         "{}",
-        "{\"pendingBookingExpiration\":\"PT0S\",\"checkInTime\":\"15:00\",\"timeZone\":\"Europe/Kyiv\"}",
-        "{\"pendingBookingExpiration\":\"-PT1H\",\"checkInTime\":\"15:00\",\"timeZone\":\"Europe/Kyiv\"}",
+        "{\"pendingBookingExpiration\":\"PT0S\",\"checkInTime\":\"15:00\",\"checkOutTime\":\"11:00\",\"timeZone\":\"Europe/Kyiv\"}",
+        "{\"pendingBookingExpiration\":\"-PT1H\",\"checkInTime\":\"15:00\",\"checkOutTime\":\"11:00\",\"timeZone\":\"Europe/Kyiv\"}",
         "{\"pendingBookingExpiration\":\"a"
-            + " day\",\"checkInTime\":\"15:00\",\"timeZone\":\"Europe/Kyiv\"}",
-        "{\"pendingBookingExpiration\":\"PT1H\",\"checkInTime\":\"25:00\",\"timeZone\":\"Europe/Kyiv\"}",
-        "{\"pendingBookingExpiration\":\"PT1H\",\"checkInTime\":\"15:00\",\"timeZone\":\"invalid\"}"
+            + " day\",\"checkInTime\":\"15:00\",\"checkOutTime\":\"11:00\",\"timeZone\":\"Europe/Kyiv\"}",
+        "{\"pendingBookingExpiration\":\"PT1H\",\"checkInTime\":\"25:00\",\"checkOutTime\":\"11:00\",\"timeZone\":\"Europe/Kyiv\"}",
+        "{\"pendingBookingExpiration\":\"PT1H\",\"checkInTime\":\"15:00\",\"checkOutTime\":\"11:00\",\"timeZone\":\"invalid\"}"
       })
   void invalidPolicyDoesNotCallService(String request) {
     given()
@@ -157,6 +159,25 @@ class BookingSettingsControllerTest {
         .then()
         .statusCode(400)
         .body("fields[0].path", equalTo("checkInTime"));
+    verifyNoInteractions(service);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"noon", "11:00:00.001", "15:00:01"})
+  void invalidCheckOutTimeHasFieldError(String time) {
+    String body =
+        time == null
+            ? REQUEST.replace("\"checkOutTime\":\"11:00\",", "")
+            : REQUEST.replace("11:00", time);
+    given()
+        .cookie(AuthController.authTokenName, token(Role.ADMIN))
+        .contentType(ContentType.JSON)
+        .body(body)
+        .put(BASE)
+        .then()
+        .statusCode(400)
+        .body("fields[0].path", equalTo("checkOutTime"));
     verifyNoInteractions(service);
   }
 

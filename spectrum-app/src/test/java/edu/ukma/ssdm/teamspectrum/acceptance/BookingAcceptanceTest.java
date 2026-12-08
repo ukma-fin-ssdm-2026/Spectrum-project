@@ -167,11 +167,55 @@ class BookingAcceptanceTest {
   }
 
   @Test
+  void roomEditsAndDeactivationAreBlockedUntilScheduledCheckOut() {
+    dsl.update(ROOMS).set(ROOMS.CURRENCY, "USD").where(ROOMS.ID.eq(roomId)).execute();
+    String id = book("2030-06-05", "2030-06-07", 201);
+    String worker = token(UUID.randomUUID(), Role.WORKER);
+    given()
+        .cookie("access_token", worker)
+        .contentType(ContentType.JSON)
+        .put(PATH + "/" + id)
+        .then()
+        .statusCode(200)
+        .body("status", equalTo("APPROVED"));
+
+    var edit = Map.of("roomNumber", "changed");
+    var deactivate = Map.of("roomStatus", "INACTIVE");
+    // The default is 11:00 in Europe/Kyiv, which is UTC+03:00 on this date.
+    Instant checkOut = Instant.parse("2030-06-07T08:00:00Z");
+    when(clock.instant()).thenReturn(checkOut.minusSeconds(1));
+    updateRoom(worker, edit, 409);
+    updateRoom(worker, deactivate, 409);
+    rooms("2030-06-07", "2030-06-08", 1);
+
+    when(clock.instant()).thenReturn(checkOut);
+    updateRoom(worker, edit, 200);
+    updateRoom(worker, deactivate, 200);
+  }
+
+  private void updateRoom(String worker, Map<String, String> fields, int expectedStatus) {
+    given()
+        .cookie("access_token", worker)
+        .contentType(ContentType.JSON)
+        .body(fields)
+        .put("/v1/api/hotels/" + hotelId + "/rooms/" + roomId)
+        .then()
+        .statusCode(expectedStatus);
+  }
+
+  @Test
   void adminPolicyIsSnapshottedAndExpirationWorksWithoutScheduler() {
     String settings = "/v1/api/hotels/" + hotelId + "/booking-settings";
+    String admin = token(UUID.randomUUID(), Role.ADMIN);
+    given()
+        .cookie("access_token", admin)
+        .get(settings)
+        .then()
+        .statusCode(200)
+        .body("checkOutTime", equalTo("11:00"));
     String policy =
         """
-        {"pendingBookingExpiration":"PT48H","checkInTime":"16:00","timeZone":"UTC"}
+        {"pendingBookingExpiration":"PT48H","checkInTime":"16:00","checkOutTime":"12:30","timeZone":"UTC"}
         """;
     given()
         .contentType(ContentType.JSON)
@@ -182,11 +226,18 @@ class BookingAcceptanceTest {
         .statusCode(403);
     given()
         .contentType(ContentType.JSON)
-        .cookie("access_token", token(UUID.randomUUID(), Role.ADMIN))
+        .cookie("access_token", admin)
         .body(policy)
         .put(settings)
         .then()
-        .statusCode(200);
+        .statusCode(200)
+        .body("checkOutTime", equalTo("12:30"));
+    given()
+        .cookie("access_token", admin)
+        .get(settings)
+        .then()
+        .statusCode(200)
+        .body("checkOutTime", equalTo("12:30"));
     String id = book("2030-06-05", "2030-06-07", 201);
     given()
         .cookie("access_token", token(clientId, Role.CLIENT))
@@ -194,12 +245,15 @@ class BookingAcceptanceTest {
         .then()
         .statusCode(200)
         .body("checkInAt", equalTo("2030-06-05T16:00:00Z"))
+        .body("checkOutAt", equalTo("2030-06-07T12:30:00Z"))
         .body("expiresAt", equalTo("2030-06-03T16:00:00Z"));
     given()
         .contentType(ContentType.JSON)
-        .cookie("access_token", token(UUID.randomUUID(), Role.ADMIN))
+        .cookie("access_token", admin)
         .body(
-            "{\"pendingBookingExpiration\":\"PT1H\",\"checkInTime\":\"15:00\",\"timeZone\":\"UTC\"}")
+            """
+            {"pendingBookingExpiration":"PT1H","checkInTime":"15:00","checkOutTime":"15:00","timeZone":"UTC"}
+            """)
         .put(settings)
         .then()
         .statusCode(200);
@@ -210,6 +264,7 @@ class BookingAcceptanceTest {
         .then()
         .statusCode(200)
         .body("status", equalTo("CANCELLED"))
+        .body("checkOutAt", equalTo("2030-06-07T12:30:00Z"))
         .body("checkInAt", equalTo("2030-06-05T16:00:00Z"));
     given()
         .cookie("access_token", token(clientId, Role.CLIENT))
@@ -277,7 +332,11 @@ class BookingAcceptanceTest {
         .contentType(ContentType.JSON)
         .cookie("access_token", token(UUID.randomUUID(), Role.ADMIN))
         .body(
-            Map.of("pendingBookingExpiration", "PT0.5S", "checkInTime", "15:00", "timeZone", "UTC"))
+            Map.of(
+                "pendingBookingExpiration", "PT0.5S",
+                "checkInTime", "15:00",
+                "checkOutTime", "11:00",
+                "timeZone", "UTC"))
         .put("/v1/api/hotels/" + hotelId + "/booking-settings")
         .then()
         .statusCode(400);

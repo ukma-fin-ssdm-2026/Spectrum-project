@@ -190,6 +190,20 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
         return (String) get(11);
     }
 
+    /**
+     * Setter for <code>public.hotels.check_out_time</code>.
+     */
+    public void setCheckOutTime(LocalTime value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>public.hotels.check_out_time</code>.
+     */
+    public LocalTime getCheckOutTime() {
+        return (LocalTime) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -213,7 +227,7 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
     /**
      * Create a detached, initialised HotelsRecord
      */
-    public HotelsRecord(UUID id, String name, String city, String district, String street, Integer buildingNumber, String pictureUrl, BigDecimal pricePerNight, Double rating, Long pendingBookingExpirationSeconds, LocalTime checkInTime, String timeZone) {
+    public HotelsRecord(UUID id, String name, String city, String district, String street, Integer buildingNumber, String pictureUrl, BigDecimal pricePerNight, Double rating, Long pendingBookingExpirationSeconds, LocalTime checkInTime, String timeZone, LocalTime checkOutTime) {
         super(Hotels.HOTELS);
 
         setId(id);
@@ -228,6 +242,7 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
         setPendingBookingExpirationSeconds(pendingBookingExpirationSeconds);
         setCheckInTime(checkInTime);
         setTimeZone(timeZone);
+        setCheckOutTime(checkOutTime);
         resetTouchedOnNotNull();
     }
 }

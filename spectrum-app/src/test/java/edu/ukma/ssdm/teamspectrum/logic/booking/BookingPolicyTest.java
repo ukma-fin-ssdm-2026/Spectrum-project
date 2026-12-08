@@ -20,7 +20,7 @@ class BookingPolicyTest {
   void factoryResolvesDstAndSnapshotsCalendarNightPriceAndPolicy() {
     var booking = create(NOW, LocalTime.of(15, 0), "America/New_York", 3600, true);
     assertEquals(Instant.parse("2030-03-10T19:00:00Z"), booking.checkInAt());
-    assertEquals(Instant.parse("2030-03-11T04:00:00Z"), booking.checkOutAt());
+    assertEquals(Instant.parse("2030-03-11T15:00:00Z"), booking.checkOutAt());
     assertEquals(Instant.parse("2030-03-10T18:00:00Z"), booking.expiresAt());
     assertEquals(new BigDecimal("125.50"), booking.totalPrice());
     assertEquals(NOW, booking.createdAt());
@@ -115,6 +115,13 @@ class BookingPolicyTest {
   private static BookingFactory.InventorySnapshot snapshot(
       LocalTime time, String zone, long expiration, boolean active) {
     return new BookingFactory.InventorySnapshot(
-        HOTEL, active, expiration, time, zone, new BigDecimal("125.50"), "EUR");
+        HOTEL,
+        active,
+        expiration,
+        time,
+        LocalTime.of(11, 0),
+        zone,
+        new BigDecimal("125.50"),
+        "EUR");
   }
 }

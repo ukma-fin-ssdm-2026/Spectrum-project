@@ -19,7 +19,6 @@ public class BookingSettingsFactory {
       return new ParseResult.Invalid<>(List.of(new FieldIssue("request", "must not be null")));
     var issues = new ArrayList<FieldIssue>();
     Duration expiration = null;
-    LocalTime checkIn = null;
     try {
       if (request.pendingBookingExpiration() != null)
         expiration = Duration.parse(request.pendingBookingExpiration());
@@ -33,13 +32,10 @@ public class BookingSettingsFactory {
       issues.add(
           new FieldIssue(
               "pendingBookingExpiration", "must be a positive ISO-8601 duration in whole seconds"));
-    try {
-      if (request.checkInTime() != null) checkIn = LocalTime.parse(request.checkInTime());
-    } catch (DateTimeException invalid) {
-      /* Report a field issue below. */
-    }
-    if (checkIn == null || checkIn.getNano() != 0)
-      issues.add(new FieldIssue("checkInTime", "must be a valid local time in whole seconds"));
+    LocalTime checkIn = parseTime(request.checkInTime(), "checkInTime", issues);
+    LocalTime checkOut = parseTime(request.checkOutTime(), "checkOutTime", issues);
+    if (checkIn != null && checkOut != null && checkOut.isAfter(checkIn))
+      issues.add(new FieldIssue("checkOutTime", "must be at or before check-in time"));
     try {
       if (request.timeZone() == null)
         issues.add(new FieldIssue("timeZone", "must be a valid zone ID"));
@@ -49,13 +45,27 @@ public class BookingSettingsFactory {
     }
     if (!issues.isEmpty()) return new ParseResult.Invalid<>(issues);
     return new ParseResult.Valid<>(
-        new HotelBookingSettings(expiration.getSeconds(), checkIn, request.timeZone()));
+        new HotelBookingSettings(expiration.getSeconds(), checkIn, checkOut, request.timeZone()));
+  }
+
+  private static LocalTime parseTime(String value, String field, List<FieldIssue> issues) {
+    try {
+      if (value != null) {
+        var time = LocalTime.parse(value);
+        if (time.getNano() == 0) return time;
+      }
+    } catch (DateTimeException invalid) {
+      /* Report a field issue below. */
+    }
+    issues.add(new FieldIssue(field, "must be a valid local time in whole seconds"));
+    return null;
   }
 
   public BookingSettings toApi(HotelBookingSettings settings) {
     return new BookingSettings(
         Duration.ofSeconds(settings.pendingBookingExpirationSeconds()).toString(),
         settings.checkInTime().toString(),
+        settings.checkOutTime().toString(),
         settings.timeZone());
   }
 }

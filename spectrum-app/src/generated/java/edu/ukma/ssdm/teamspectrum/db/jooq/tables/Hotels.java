@@ -122,6 +122,11 @@ public class Hotels extends TableImpl<HotelsRecord> {
      */
     public final TableField<HotelsRecord, String> TIME_ZONE = createField(DSL.name("time_zone"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'Europe/Kyiv'::character varying"), SQLDataType.VARCHAR)), this, "");
 
+    /**
+     * The column <code>public.hotels.check_out_time</code>.
+     */
+    public final TableField<HotelsRecord, LocalTime> CHECK_OUT_TIME = createField(DSL.name("check_out_time"), SQLDataType.LOCALTIME(6).nullable(false).defaultValue(DSL.field(DSL.raw("'11:00:00'::time without time zone"), SQLDataType.LOCALTIME)), this, "");
+
     private Hotels(Name alias, Table<HotelsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

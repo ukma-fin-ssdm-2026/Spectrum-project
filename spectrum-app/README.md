@@ -34,38 +34,6 @@ transaction timeout, and three retries with a 200 ms initial delay, 100 ms jitte
 and exponential backoff (factor 2, capped at 1000 ms).
 
 
-## Booking backend
-
-See the [booking design](../docs/architecture/booking-design.md) for lifecycle, locking,
-expiration and deferred features. The API is `/v1/api/bookings`; hotel policy is managed
-by ADMIN at `/v1/api/hotels/{hotelId}/booking-settings` (GET/PUT). For example:
-
-```json
-{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","timeZone":"Europe/Kyiv"}
-```
-
-Policy is persisted per hotel and snapshotted into new bookings. Application settings
-under `app.booking.*` control scheduler frequency and transaction contention limits only.
-The booking expiration scheduler runs a sweep every 60 seconds by default. Set
-`app.booking.expiration-interval=30s` in `application.properties` or start the app
-with `APP_BOOKING_EXPIRATION_INTERVAL=30s` to change the periodic sweep interval.
-The scheduler keeps no work state in memory. All domain timestamps use an injectable
-`Clock`, permitting deadline tests without sleeps.
-
-Booking and hotel settings services delegate to repositories. Dedicated factories parse
-requests into commands and settings; expected failures use sealed results. Booking writes
-require `Content-Type: application/json`, even for approval or cancellation without a body.
-Cancellation can also send `{"reason":"Plans changed"}`.
-
-Inventory retries use CDI fault-tolerance annotations around a fresh transaction per attempt.
-The default budget is ten seconds and the lock timeout is one second. SQL timeouts use the
-remaining budget; exponential backoff can delay return by one configured delay plus jitter
-after that budget, without starting another database attempt.
-
-Run large acceptance scenarios separately: `mvnw.cmd -B test -Dgroups=acceptance`.
-For ordinary integration tests use `mvnw.cmd -B test -Dgroups=integration -DexcludedGroups=acceptance`.
-The 100-concurrent-request test is deferred.
-
 ## Health checks
 
 `GET /q/health/ready` checks database connectivity by executing `SELECT 1` through

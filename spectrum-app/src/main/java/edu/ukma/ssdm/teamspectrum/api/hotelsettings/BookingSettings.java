@@ -15,5 +15,9 @@ public record BookingSettings(
         String checkInTime,
     @Schema(
             required = true,
+            examples = {"11:00"})
+        String checkOutTime,
+    @Schema(
+            required = true,
             examples = {"Europe/Kyiv"})
         String timeZone) {}

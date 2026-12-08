@@ -19,6 +19,7 @@ public final class BookingFactory {
       boolean active,
       long expirationSeconds,
       LocalTime checkInTime,
+      LocalTime checkOutTime,
       String timeZone,
       BigDecimal pricePerNight,
       String currency) {}
@@ -47,7 +48,7 @@ public final class BookingFactory {
             command.checkOut(),
             BookingStatus.PENDING,
             checkIn,
-            command.checkOut().atStartOfDay(zone).toInstant(),
+            command.checkOut().atTime(inventory.checkOutTime()).atZone(zone).toInstant(),
             cutoff,
             now,
             null,

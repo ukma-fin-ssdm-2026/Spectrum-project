@@ -221,11 +221,16 @@ public class HotelRepositoryImpl implements HotelRepository {
                 hotel.getId(),
                 hotel.getPendingBookingExpirationSeconds(),
                 hotel.getCheckInTime(),
+                hotel.getCheckOutTime(),
                 hotel.getTimeZone()));
   }
 
   public record BookingSettingsSnapshot(
-      UUID hotelId, long pendingBookingExpirationSeconds, LocalTime checkInTime, String timeZone) {}
+      UUID hotelId,
+      long pendingBookingExpirationSeconds,
+      LocalTime checkInTime,
+      LocalTime checkOutTime,
+      String timeZone) {}
 
   @Override
   @Retry

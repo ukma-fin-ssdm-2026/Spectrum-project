@@ -133,7 +133,9 @@ class BookingServiceTest {
     assertEquals(new BigDecimal("251.00"), row.totalPrice());
     assertInstanceOf(BookingMutationResult.Conflict.class, create("2030-06-06", "2030-06-08"));
     assertInstanceOf(BookingMutationResult.Success.class, create("2030-06-07", "2030-06-08"));
-    settings.update(hotelId, new HotelBookingSettings(600, LocalTime.NOON, "America/New_York"));
+    settings.update(
+        hotelId,
+        new HotelBookingSettings(600, LocalTime.NOON, LocalTime.of(11, 0), "America/New_York"));
     dsl.update(ROOMS)
         .set(ROOMS.PRICE_PER_NIGHT, BigDecimal.ONE)
         .where(ROOMS.ID.eq(roomId))
@@ -258,17 +260,30 @@ class BookingServiceTest {
   @Test
   void settingsAffectOnlyFutureSnapshotsIncludingDst() {
     assertEquals(
-        new HotelBookingSettings(86400, LocalTime.of(15, 0), "Europe/Kyiv"),
+        new HotelBookingSettings(86400, LocalTime.of(15, 0), LocalTime.of(11, 0), "Europe/Kyiv"),
         settingsSuccess(settings.findByHotelId(hotelId)));
     settings.update(
-        hotelId, new HotelBookingSettings(3600, LocalTime.of(15, 0), "America/New_York"));
+        hotelId,
+        new HotelBookingSettings(
+            3600, LocalTime.of(15, 0), LocalTime.of(11, 0), "America/New_York"));
     time.set(Instant.parse("2030-03-01T00:00:00Z"));
-    var row = success(create("2030-03-10", "2030-03-11"));
-    assertEquals(Instant.parse("2030-03-10T19:00:00Z"), row.checkInAt());
-    assertEquals(Instant.parse("2030-03-10T18:00:00Z"), row.expiresAt());
+    var row = success(create("2030-03-09", "2030-03-10"));
+    var checkOut = Instant.parse("2030-03-10T15:00:00Z");
+    assertEquals(Instant.parse("2030-03-09T20:00:00Z"), row.checkInAt());
+    assertEquals(Instant.parse("2030-03-09T19:00:00Z"), row.expiresAt());
+    assertEquals(checkOut, row.checkOutAt());
+
+    settings.update(
+        hotelId,
+        new HotelBookingSettings(3600, LocalTime.of(15, 0), LocalTime.NOON, "America/New_York"));
+    var next = success(create("2030-03-10", "2030-03-11"));
+    assertEquals(Instant.parse("2030-03-11T16:00:00Z"), next.checkOutAt());
+    assertEquals(checkOut, found(bookings.findById(row.id(), actor())).checkOutAt());
     assertInstanceOf(
         HotelBookingSettingsResult.NotFound.class,
-        settings.update(UUID.randomUUID(), new HotelBookingSettings(1, LocalTime.NOON, "UTC")));
+        settings.update(
+            UUID.randomUUID(),
+            new HotelBookingSettings(1, LocalTime.NOON, LocalTime.of(11, 0), "UTC")));
   }
 
   @Test
@@ -476,7 +491,9 @@ class BookingServiceTest {
     var release = new CountDownLatch(1);
     var gated = new AtomicReference<Thread>();
     gateClock(gated, reached, release);
-    var changed = new HotelBookingSettings(7200, LocalTime.of(18, 0), "America/New_York");
+    var changed =
+        new HotelBookingSettings(
+            7200, LocalTime.of(18, 0), LocalTime.of(11, 0), "America/New_York");
     try (var pool = Executors.newFixedThreadPool(2)) {
       var creation =
           pool.submit(

@@ -45,6 +45,7 @@ public class HotelBookingSettingsRepositoryImpl implements HotelBookingSettingsR
     tx.update(HOTELS)
         .set(HOTELS.PENDING_BOOKING_EXPIRATION_SECONDS, settings.pendingBookingExpirationSeconds())
         .set(HOTELS.CHECK_IN_TIME, settings.checkInTime())
+        .set(HOTELS.CHECK_OUT_TIME, settings.checkOutTime())
         .set(HOTELS.TIME_ZONE, settings.timeZone())
         .where(HOTELS.ID.eq(hotelId))
         .execute();
@@ -53,6 +54,9 @@ public class HotelBookingSettingsRepositoryImpl implements HotelBookingSettingsR
 
   private static HotelBookingSettings settings(HotelsRecord row) {
     return new HotelBookingSettings(
-        row.getPendingBookingExpirationSeconds(), row.getCheckInTime(), row.getTimeZone());
+        row.getPendingBookingExpirationSeconds(),
+        row.getCheckInTime(),
+        row.getCheckOutTime(),
+        row.getTimeZone());
   }
 }

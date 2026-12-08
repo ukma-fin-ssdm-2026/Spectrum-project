@@ -19,12 +19,14 @@ class BookingSettingsFactoryTest {
 
   @Test
   void validPolicyRoundTrips() {
-    var api = new BookingSettings("PT24H", "15:00", "Europe/Kyiv");
-    var logic = new HotelBookingSettings(86400, LocalTime.of(15, 0), "Europe/Kyiv");
+    var api = new BookingSettings("PT24H", "15:00", "11:00", "Europe/Kyiv");
+    var logic =
+        new HotelBookingSettings(86400, LocalTime.of(15, 0), LocalTime.of(11, 0), "Europe/Kyiv");
     assertEquals(new ParseResult.Valid<>(logic), factory.create(api));
     assertEquals(api, factory.toApi(logic));
     assertInstanceOf(
-        ParseResult.Valid.class, factory.create(new BookingSettings("PT1S", "15:00:01", "UTC")));
+        ParseResult.Valid.class,
+        factory.create(new BookingSettings("PT1S", "15:00:01", "15:00:01", "UTC")));
   }
 
   @ParameterizedTest
@@ -32,7 +34,8 @@ class BookingSettingsFactoryTest {
   @ValueSource(strings = {"PT0S", "-PT1H", "PT0.001S", "a day", "PT99999999999999999999999999H"})
   void expirationMustBePositiveWholeSeconds(String expiration) {
     assertInstanceOf(
-        ParseResult.Invalid.class, factory.create(new BookingSettings(expiration, "15:00", "UTC")));
+        ParseResult.Invalid.class,
+        factory.create(new BookingSettings(expiration, "15:00", "11:00", "UTC")));
   }
 
   @ParameterizedTest
@@ -40,7 +43,8 @@ class BookingSettingsFactoryTest {
   @ValueSource(strings = {"25:00", "15:00:00.001", "noon"})
   void checkinMustBeValidWholeSeconds(String time) {
     assertInstanceOf(
-        ParseResult.Invalid.class, factory.create(new BookingSettings("PT1H", time, "UTC")));
+        ParseResult.Invalid.class,
+        factory.create(new BookingSettings("PT1H", time, "11:00", "UTC")));
   }
 
   @ParameterizedTest
@@ -48,15 +52,16 @@ class BookingSettingsFactoryTest {
   @ValueSource(strings = {"invalid", "Europe/Unknown"})
   void zoneMustExist(String zone) {
     assertInstanceOf(
-        ParseResult.Invalid.class, factory.create(new BookingSettings("PT1H", "15:00", zone)));
+        ParseResult.Invalid.class,
+        factory.create(new BookingSettings("PT1H", "15:00", "11:00", zone)));
   }
 
   @Test
   void missingFieldsProduceIssuesWithoutThrowing() {
     var result =
         assertInstanceOf(
-            ParseResult.Invalid.class, factory.create(new BookingSettings(null, null, null)));
-    assertEquals(3, result.issues().size());
+            ParseResult.Invalid.class, factory.create(new BookingSettings(null, null, null, null)));
+    assertEquals(4, result.issues().size());
     assertInstanceOf(ParseResult.Invalid.class, factory.create(null));
   }
 }
