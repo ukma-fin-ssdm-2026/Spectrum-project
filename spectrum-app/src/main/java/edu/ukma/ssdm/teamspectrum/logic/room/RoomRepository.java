@@ -37,8 +37,6 @@ public interface RoomRepository {
 
   List<UUID> findAmenityIds(DSLContext tx, Set<String> names);
 
-  List<UUID> upsertAmenities(DSLContext tx, Set<String> names);
-
   void insertRoomAmenities(DSLContext tx, UUID roomId, UUID hotelId, List<UUID> amenityIds);
 
   void deleteRoomAmenities(DSLContext tx, UUID roomId, UUID hotelId);

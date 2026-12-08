@@ -1,7 +1,6 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.room;
 
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
@@ -61,21 +60,16 @@ class RoomRepositoryTest {
   @Inject DSLContext dsl;
 
   @BeforeEach
-  void setUp() {
-    cleanUp();
-    dsl.insertInto(AMENITIES, AMENITIES.NAME).values("wifi").values(AMENITY_POOL).execute();
-  }
-
   @AfterEach
   void cleanUp() {
     dsl.deleteFrom(ROOM_AMENITIES).execute();
     dsl.deleteFrom(ROOMS).execute();
     dsl.deleteFrom(HOTELS).execute();
-    dsl.deleteFrom(AMENITIES).execute();
   }
 
   @Test
   void createRejectsUnknownAmenitiesWithoutInsertingRoomOrCatalogEntry() {
+    var catalog = hotelRepository.listAmenities();
     var hotel = hotel();
     hotelRepository.add(hotel);
     var request =
@@ -89,7 +83,7 @@ class RoomRepositoryTest {
     assertInstanceOf(
         RoomMutationResult.UnknownAmenities.class, service.create(hotel.id(), request));
     assertTrue(service.findById(hotel.id(), request.roomId()).isEmpty());
-    assertEquals(List.of(AMENITY_POOL, "wifi"), hotelRepository.listAmenities());
+    assertEquals(catalog, hotelRepository.listAmenities());
   }
 
   @Test
@@ -205,6 +199,27 @@ class RoomRepositoryTest {
             RoomStatus.INACTIVE,
             POOL_AND_SAUNA_AMENITIES);
     assertEquals(new RoomMutationResult.Success(expected), result);
+  }
+
+  @Test
+  void updateRejectsUnknownAmenitiesWithoutChangingRoomOrCatalog() {
+    var hotel = hotel();
+    hotelRepository.add(hotel);
+    var original =
+        room(ROOM_NUMBER_101, RoomType.SINGLE, PRICE_100, RoomStatus.ACTIVE, WIFI_AMENITY);
+    assertInstanceOf(RoomMutationResult.Success.class, service.create(hotel.id(), original));
+    var catalog = hotelRepository.listAmenities();
+    var update =
+        new UpdateRoomCommand(
+            ROOM_NUMBER_102, null, null, null, Set.of(AMENITY_POOL, "unknown-amenity"));
+
+    assertInstanceOf(
+        RoomMutationResult.UnknownAmenities.class,
+        service.update(hotel.id(), original.roomId(), update));
+    assertEquals(
+        Optional.of(expectedRoom(hotel.id(), original, WIFI_AMENITY)),
+        service.findById(hotel.id(), original.roomId()));
+    assertEquals(catalog, hotelRepository.listAmenities());
   }
 
   @Test

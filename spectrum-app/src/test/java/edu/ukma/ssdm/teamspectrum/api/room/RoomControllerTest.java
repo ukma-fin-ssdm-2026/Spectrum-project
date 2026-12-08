@@ -202,6 +202,21 @@ class RoomControllerTest {
   }
 
   @Test
+  void updateReturnsBadRequestForUnknownAmenities() {
+    when(roomFactory.toLogic(UPDATE_REQUEST)).thenReturn(UPDATE_COMMAND);
+    when(roomService.update(HOTEL_ID, ROOM_ID, UPDATE_COMMAND))
+        .thenReturn(new RoomMutationResult.UnknownAmenities());
+    given()
+        .contentType(ContentType.JSON)
+        .cookie(AuthController.authTokenName, token(Role.WORKER))
+        .body(validUpdateRequest)
+        .put(BASE_PATH + "/" + ROOM_ID)
+        .then()
+        .statusCode(400)
+        .body("fields[0].path", equalTo("amenities"));
+  }
+
+  @Test
   void updateReturnsOk() {
     when(roomFactory.toLogic(UPDATE_REQUEST)).thenReturn(UPDATE_COMMAND);
     when(roomService.update(HOTEL_ID, ROOM_ID, UPDATE_COMMAND))

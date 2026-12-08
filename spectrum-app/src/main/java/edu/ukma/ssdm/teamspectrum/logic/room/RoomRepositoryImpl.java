@@ -176,19 +176,6 @@ public class RoomRepositoryImpl implements RoomRepository {
   }
 
   @Override
-  public List<UUID> upsertAmenities(DSLContext tx, Set<String> names) {
-    // Consistent ordering prevents bulk upserts from locking common amenities in opposite orders.
-    var rows = names.stream().sorted().map(DSL::row).toList();
-    return tx.insertInto(AMENITIES, AMENITIES.NAME)
-        .valuesOfRows(rows)
-        .onConflict(AMENITIES.NAME)
-        .doUpdate()
-        .set(AMENITIES.NAME, DSL.excluded(AMENITIES.NAME))
-        .returning(AMENITIES.ID)
-        .fetch(AMENITIES.ID);
-  }
-
-  @Override
   public void insertRoomAmenities(DSLContext tx, UUID roomId, UUID hotelId, List<UUID> amenityIds) {
     var joins =
         amenityIds.stream().map(id -> new RoomAmenitiesRecord(roomId, hotelId, id)).toList();
