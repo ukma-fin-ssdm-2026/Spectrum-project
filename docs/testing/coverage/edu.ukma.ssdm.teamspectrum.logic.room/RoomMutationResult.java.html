@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomMutationResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.room</a> &gt; <span class="el_source">RoomMutationResult.java</span></div><h1>RoomMutationResult.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.room;
+
+public sealed interface RoomMutationResult
+    permits RoomMutationResult.Success,
+        RoomMutationResult.NotFound,
+        RoomMutationResult.RoomNumberConflict,
+        RoomMutationResult.BookingConflict,
+        RoomMutationResult.TemporarilyUnavailable {
+<span class="fc" id="L10">  record Success(RoomRecord room) implements RoomMutationResult {}</span>
+
+<span class="fc" id="L12">  record NotFound() implements RoomMutationResult {}</span>
+
+<span class="fc" id="L14">  record RoomNumberConflict() implements RoomMutationResult {}</span>
+
+<span class="fc" id="L16">  record BookingConflict() implements RoomMutationResult {}</span>
+
+<span class="fc" id="L18">  record TemporarilyUnavailable() implements RoomMutationResult {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

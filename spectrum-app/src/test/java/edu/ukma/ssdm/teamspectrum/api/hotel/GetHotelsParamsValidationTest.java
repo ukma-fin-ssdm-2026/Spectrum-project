@@ -49,7 +49,15 @@ class GetHotelsParamsValidationTest {
   @Test
   void checkInAcceptsPresentOrFutureDate() {
     assertValid(
-        mkGeHotelParams(null, LocalDate.now().plusDays(1), null, null, null, null, null, null));
+        mkGeHotelParams(
+            null,
+            LocalDate.now().plusDays(1),
+            LocalDate.now().plusDays(2),
+            null,
+            null,
+            null,
+            null,
+            null));
   }
 
   @Test
@@ -62,7 +70,22 @@ class GetHotelsParamsValidationTest {
   @Test
   void checkOutAcceptsPresentOrFutureDate() {
     assertValid(
-        mkGeHotelParams(null, null, LocalDate.now().plusDays(1), null, null, null, null, null));
+        mkGeHotelParams(
+            null, LocalDate.now(), LocalDate.now().plusDays(1), null, null, null, null, null));
+  }
+
+  @Test
+  void datesRejectUnpairedEqualAndReversedRanges() {
+    LocalDate date = LocalDate.now().plusDays(1);
+    assertInvalid(
+        "dateRangeValid", mkGeHotelParams(null, date, null, null, null, null, null, null));
+    assertInvalid(
+        "dateRangeValid", mkGeHotelParams(null, null, date, null, null, null, null, null));
+    assertInvalid(
+        "dateRangeValid", mkGeHotelParams(null, date, date, null, null, null, null, null));
+    assertInvalid(
+        "dateRangeValid",
+        mkGeHotelParams(null, date.plusDays(1), date, null, null, null, null, null));
   }
 
   @Test

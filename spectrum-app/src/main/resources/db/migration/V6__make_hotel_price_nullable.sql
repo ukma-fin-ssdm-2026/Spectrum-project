@@ -1,0 +1,1 @@
+ALTER TABLE hotels ALTER COLUMN price_per_night DROP NOT NULL;

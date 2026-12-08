@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.api.hotel;
 
 import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
@@ -31,12 +32,12 @@ public record GetHotelsParams(
         LocalDate checkOut,
     @QueryParam("minPrice")
         @DecimalMin("0.0")
-        @Parameter(example = minPriceExample)
+        @Parameter(description = "Minimum nightly rate in USD", example = minPriceExample)
         @Schema(examples = {minPriceExample})
         BigDecimal minPrice,
     @QueryParam("maxPrice")
         @DecimalMin("0.0")
-        @Parameter(example = maxPriceExample)
+        @Parameter(description = "Maximum nightly rate in USD", example = maxPriceExample)
         @Schema(examples = {maxPriceExample})
         BigDecimal maxPrice,
     @QueryParam("minRating")
@@ -72,6 +73,14 @@ public record GetHotelsParams(
 
   public GetHotelsParams {
     amenities = amenities == null ? List.of() : List.copyOf(amenities);
+  }
+
+  @AssertTrue(
+      message = "checkIn and checkOut must be supplied together, with checkOut after checkIn")
+  @Schema(hidden = true)
+  public boolean isDateRangeValid() {
+    return checkIn == null && checkOut == null
+        || checkIn != null && checkOut != null && checkOut.isAfter(checkIn);
   }
 
   public GetHotelsParams(

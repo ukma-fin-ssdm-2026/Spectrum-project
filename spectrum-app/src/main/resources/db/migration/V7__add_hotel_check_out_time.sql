@@ -1,0 +1,2 @@
+ALTER TABLE hotels
+    ADD COLUMN check_out_time TIME NOT NULL DEFAULT '11:00:00';

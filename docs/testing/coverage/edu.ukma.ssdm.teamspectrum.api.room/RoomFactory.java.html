@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.room</a> &gt; <span class="el_source">RoomFactory.java</span></div><h1>RoomFactory.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.room;
+
+import edu.ukma.ssdm.teamspectrum.api.common.error.ValidationError;
+import edu.ukma.ssdm.teamspectrum.logic.room.CreateRoomCommand;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomRecord;
+import edu.ukma.ssdm.teamspectrum.logic.room.UpdateRoomCommand;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+@ApplicationScoped
+<span class="fc" id="L16">public class RoomFactory {</span>
+  static final String allNullMessage = &quot;at least one field must be provided&quot;;
+
+  public CreateRoomCommand toLogic(CreateRoom request) {
+<span class="nc" id="L20">    return new CreateRoomCommand(</span>
+<span class="nc" id="L21">        UUID.randomUUID(),</span>
+<span class="nc" id="L22">        request.roomNumber(),</span>
+<span class="nc" id="L23">        edu.ukma.ssdm.teamspectrum.logic.room.RoomType.valueOf(request.roomType().name()),</span>
+<span class="nc" id="L24">        org.javamoney.moneta.Money.of(</span>
+<span class="nc" id="L25">            request.pricePerNight().amount(), request.pricePerNight().currency()),</span>
+<span class="nc" id="L26">        edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus.valueOf(request.roomStatus().name()),</span>
+<span class="nc" id="L27">        request.amenities());</span>
+  }
+
+  public UpdateRoomCommand toLogic(UpdateRoom request) {
+<span class="nc bnc" id="L31" title="All 2 branches missed.">    if (request.roomNumber() == null</span>
+<span class="nc bnc" id="L32" title="All 2 branches missed.">        &amp;&amp; request.roomType() == null</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">        &amp;&amp; request.pricePerNight() == null</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        &amp;&amp; request.roomStatus() == null</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        &amp;&amp; request.amenities() == null) {</span>
+<span class="nc" id="L36">      var error =</span>
+          new ValidationError(
+<span class="nc" id="L38">              List.of(</span>
+                  new ValidationError.FieldError(&quot;roomNumber&quot;, allNullMessage),
+                  new ValidationError.FieldError(&quot;roomType&quot;, allNullMessage),
+                  new ValidationError.FieldError(&quot;pricePerNight&quot;, allNullMessage),
+                  new ValidationError.FieldError(&quot;roomStatus&quot;, allNullMessage),
+                  new ValidationError.FieldError(&quot;amenities&quot;, allNullMessage)));
+<span class="nc" id="L44">      throw new WebApplicationException(</span>
+<span class="nc" id="L45">          Response.status(Response.Status.BAD_REQUEST).entity(error).build());</span>
+    }
+<span class="nc" id="L47">    return new UpdateRoomCommand(</span>
+<span class="nc" id="L48">        request.roomNumber(),</span>
+<span class="nc" id="L49">        toLogic(request.roomType()),</span>
+<span class="nc" id="L50">        toLogic(request.pricePerNight()),</span>
+<span class="nc" id="L51">        toLogic(request.roomStatus()),</span>
+<span class="nc" id="L52">        request.amenities());</span>
+  }
+
+  public Room toApi(RoomRecord room) {
+<span class="fc" id="L56">    return new Room(</span>
+<span class="fc" id="L57">        room.id(),</span>
+<span class="fc" id="L58">        room.hotelId(),</span>
+<span class="fc" id="L59">        room.roomNumber(),</span>
+<span class="fc" id="L60">        toApi(room.roomType()),</span>
+<span class="fc" id="L61">        toApi(room.pricePerNight()),</span>
+<span class="fc" id="L62">        toApi(room.roomStatus()),</span>
+<span class="fc" id="L63">        room.amenities());</span>
+  }
+
+  private org.javamoney.moneta.Money toLogic(edu.ukma.ssdm.teamspectrum.api.room.Money money) {
+<span class="nc bnc" id="L67" title="All 2 branches missed.">    return money == null ? null : org.javamoney.moneta.Money.of(money.amount(), money.currency());</span>
+  }
+
+  private edu.ukma.ssdm.teamspectrum.api.room.Money toApi(org.javamoney.moneta.Money price) {
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">    return price == null</span>
+<span class="nc" id="L72">        ? null</span>
+<span class="fc" id="L73">        : new edu.ukma.ssdm.teamspectrum.api.room.Money(</span>
+<span class="fc" id="L74">            price.getNumber().numberValue(BigDecimal.class), price.getCurrency().getCurrencyCode());</span>
+  }
+
+  public edu.ukma.ssdm.teamspectrum.logic.room.RoomType toLogic(RoomType type) {
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">    return type == null</span>
+<span class="fc" id="L79">        ? null</span>
+<span class="nc" id="L80">        : edu.ukma.ssdm.teamspectrum.logic.room.RoomType.valueOf(type.name());</span>
+  }
+
+  private RoomType toApi(edu.ukma.ssdm.teamspectrum.logic.room.RoomType type) {
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">    return type == null ? null : RoomType.valueOf(type.name());</span>
+  }
+
+  public edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus toLogic(RoomStatus status) {
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">    return status == null</span>
+<span class="fc" id="L89">        ? null</span>
+<span class="nc" id="L90">        : edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus.valueOf(status.name());</span>
+  }
+
+  private RoomStatus toApi(edu.ukma.ssdm.teamspectrum.logic.room.RoomStatus status) {
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">    return status == null ? null : RoomStatus.valueOf(status.name());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

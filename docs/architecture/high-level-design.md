@@ -76,6 +76,11 @@ See [Data model document](data-model.md)
 ## Current state
 Currently single Quarkus application with Postgres database. Valkey and Nginx support haven't been implemented.
 
+- **Booking Service:** backend lifecycle, per-hotel ADMIN policy, date availability and
+  stateless pending-expiration scheduling are implemented. See [Booking backend](booking-design.md).
+  Notifications, calendar API and scoped worker grants remain deferred; all workers
+  temporarily have booking access across hotels.
+
 - **Hotel and Room Service:** is partially implemented \
   For full completion price per night and rating aggregation for hotels needs to be done.
 - **Auth Service:** is partially done. \

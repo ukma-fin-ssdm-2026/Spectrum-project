@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RoomSearchCriteriaFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.room</a> &gt; <span class="el_source">RoomSearchCriteriaFactory.java</span></div><h1>RoomSearchCriteriaFactory.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.room;
+
+import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
+import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomSearchCriteria;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.Set;
+
+@ApplicationScoped
+public class RoomSearchCriteriaFactory {
+  private final RoomFactory roomFactory;
+
+  @Inject
+<span class="fc" id="L16">  public RoomSearchCriteriaFactory(RoomFactory roomFactory) {</span>
+<span class="fc" id="L17">    this.roomFactory = roomFactory;</span>
+<span class="fc" id="L18">  }</span>
+
+  public RoomSearchCriteria create(GetRoomsParams params, PaginationParams pagination) {
+<span class="fc" id="L21">    return new RoomSearchCriteria(</span>
+<span class="fc" id="L22">        roomFactory.toLogic(params.roomType()),</span>
+<span class="fc" id="L23">        roomFactory.toLogic(params.roomStatus()),</span>
+<span class="fc" id="L24">        params.checkIn(),</span>
+<span class="fc" id="L25">        params.checkOut(),</span>
+<span class="fc" id="L26">        params.minPrice(),</span>
+<span class="fc" id="L27">        params.maxPrice(),</span>
+<span class="fc" id="L28">        Set.copyOf(params.amenities()),</span>
+<span class="fc" id="L29">        mkSortBy(params.sortBy()),</span>
+<span class="fc" id="L30">        mkSortOrder(params.sortOrder()),</span>
+<span class="fc" id="L31">        pagination.page(),</span>
+<span class="fc" id="L32">        pagination.limit());</span>
+  }
+
+  public edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy mkSortBy(RoomSortBy sortBy) {
+<span class="pc bpc" id="L36" title="2 of 3 branches missed.">    return switch (sortBy) {</span>
+<span class="fc" id="L37">      case null -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.PRICE_PER_NIGHT;</span>
+<span class="nc" id="L38">      case RoomNumber -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.ROOM_NUMBER;</span>
+<span class="nc" id="L39">      case PricePerNight -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.PRICE_PER_NIGHT;</span>
+    };
+  }
+
+  public edu.ukma.ssdm.teamspectrum.logic.common.SortOrder mkSortOrder(SortOrder sortOrder) {
+<span class="pc bpc" id="L44" title="2 of 3 branches missed.">    return switch (sortOrder) {</span>
+<span class="fc" id="L45">      case null -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC;</span>
+<span class="nc" id="L46">      case SortOrder.Asc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC;</span>
+<span class="nc" id="L47">      case SortOrder.Desc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.DESC;</span>
+    };
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

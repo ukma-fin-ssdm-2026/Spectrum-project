@@ -280,6 +280,20 @@ class RoomControllerTest {
   }
 
   @Test
+  void updateReturnsConflictWhenRoomHasCurrentOrFutureBooking() {
+    when(roomFactory.toLogic(UPDATE_REQUEST)).thenReturn(UPDATE_COMMAND);
+    when(roomService.update(HOTEL_ID, ROOM_ID, UPDATE_COMMAND))
+        .thenReturn(new RoomMutationResult.BookingConflict());
+    given()
+        .contentType(ContentType.JSON)
+        .cookie(AuthController.authTokenName, token(Role.WORKER))
+        .body(validUpdateRequest)
+        .put(BASE_PATH + "/" + ROOM_ID)
+        .then()
+        .statusCode(409);
+  }
+
+  @Test
   void getRoomsReturnsOk() {
     final GetRoomsParams getRoomsParams =
         new GetRoomsParams(null, null, null, null, null, null, Set.of(), null, null);
@@ -398,6 +412,32 @@ class RoomControllerTest {
   void getRoomReturnsNotFoundWhenRoomDoesNotExist() {
     when(roomService.findById(HOTEL_ID, ROOM_ID)).thenReturn(Optional.empty());
     given().get(BASE_PATH + "/" + ROOM_ID).then().statusCode(404).body(equalTo(""));
+  }
+
+  @Test
+  void roomMutationsMapUnavailableTo503() {
+    when(roomFactory.toLogic(CREATE_REQUEST)).thenReturn(CREATE_COMMAND);
+    when(roomFactory.toLogic(UPDATE_REQUEST)).thenReturn(UPDATE_COMMAND);
+    when(roomService.create(HOTEL_ID, CREATE_COMMAND))
+        .thenReturn(new RoomMutationResult.TemporarilyUnavailable());
+    when(roomService.update(HOTEL_ID, ROOM_ID, UPDATE_COMMAND))
+        .thenReturn(new RoomMutationResult.TemporarilyUnavailable());
+    given()
+        .contentType(ContentType.JSON)
+        .cookie(AuthController.authTokenName, token(Role.WORKER))
+        .body(validCreateRequest)
+        .post(BASE_PATH)
+        .then()
+        .statusCode(503)
+        .header("Retry-After", equalTo("1"));
+    given()
+        .contentType(ContentType.JSON)
+        .cookie(AuthController.authTokenName, token(Role.WORKER))
+        .body(validUpdateRequest)
+        .put(BASE_PATH + "/" + ROOM_ID)
+        .then()
+        .statusCode(503)
+        .header("Retry-After", equalTo("1"));
   }
 
   private void stubSuccessfulRoomSearch() {

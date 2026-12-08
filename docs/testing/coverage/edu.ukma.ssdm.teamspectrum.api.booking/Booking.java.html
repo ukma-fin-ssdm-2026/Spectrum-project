@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Booking.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.booking</a> &gt; <span class="el_source">Booking.java</span></div><h1>Booking.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.booking;
+
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingRecord;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+<span class="fc" id="L10">public record Booking(</span>
+    UUID bookingId,
+    UUID hotelId,
+    UUID roomId,
+    UUID clientId,
+    LocalDate checkIn,
+    LocalDate checkOut,
+    String status,
+    Instant checkInAt,
+    Instant checkOutAt,
+    Instant expiresAt,
+    Instant createdAt,
+    Instant approvedAt,
+    Instant cancelledAt,
+    String cancellationReason,
+    BigDecimal pricePerNight,
+    String currency,
+    BigDecimal totalPrice) {
+  static Booking from(BookingRecord record) {
+<span class="fc" id="L29">    return new Booking(</span>
+<span class="fc" id="L30">        record.id(),</span>
+<span class="fc" id="L31">        record.hotelId(),</span>
+<span class="fc" id="L32">        record.roomId(),</span>
+<span class="fc" id="L33">        record.clientId(),</span>
+<span class="fc" id="L34">        record.checkIn(),</span>
+<span class="fc" id="L35">        record.checkOut(),</span>
+<span class="fc" id="L36">        record.status().name(),</span>
+<span class="fc" id="L37">        record.checkInAt(),</span>
+<span class="fc" id="L38">        record.checkOutAt(),</span>
+<span class="fc" id="L39">        record.expiresAt(),</span>
+<span class="fc" id="L40">        record.createdAt(),</span>
+<span class="fc" id="L41">        record.approvedAt(),</span>
+<span class="fc" id="L42">        record.cancelledAt(),</span>
+<span class="fc" id="L43">        record.cancellationReason(),</span>
+<span class="fc" id="L44">        record.pricePerNight(),</span>
+<span class="fc" id="L45">        record.currency(),</span>
+<span class="fc" id="L46">        record.totalPrice());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

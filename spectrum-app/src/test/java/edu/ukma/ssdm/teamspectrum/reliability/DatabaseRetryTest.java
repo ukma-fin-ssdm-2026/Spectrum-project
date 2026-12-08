@@ -2,7 +2,6 @@
 package edu.ukma.ssdm.teamspectrum.reliability;
 
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Users.USERS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -19,7 +18,8 @@ import edu.ukma.ssdm.teamspectrum.config.AppConfig.RetryConfig;
 import edu.ukma.ssdm.teamspectrum.logic.auth.UserRepository;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepository;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomPage;
-import edu.ukma.ssdm.teamspectrum.logic.room.RoomRepository;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomSearchCriteria;
+import edu.ukma.ssdm.teamspectrum.logic.room.RoomService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -48,7 +48,7 @@ class DatabaseRetryTest {
   @InjectMock DSLContext dsl;
   @Inject UserRepository users;
   @Inject HotelRepository hotels;
-  @Inject RoomRepository rooms;
+  @Inject RoomService rooms;
 
   public static class Profile extends BaseTestProfile {
     @Override
@@ -86,16 +86,22 @@ class DatabaseRetryTest {
   }
 
   @Test
-  void retriesPostgresTransactionTimeoutsInRoomRepository() {
+  void retriesPostgresTransactionTimeoutsInRoomService() {
     var failure =
         new DataAccessException("query", new SQLException("transaction timeout", "25P04"));
-    when(dsl.selectFrom(ROOMS)).thenThrow(failure);
+    when(dsl.transactionResult(
+            org.mockito.ArgumentMatchers.<TransactionalCallable<?>>any(),
+            eq(Isolation.REPEATABLE_READ)))
+        .thenThrow(failure);
 
     assertSame(
         failure,
         assertThrows(
             DataAccessException.class, () -> rooms.findById(UUID.randomUUID(), UUID.randomUUID())));
-    verify(dsl, times(3)).selectFrom(ROOMS);
+    verify(dsl, times(3))
+        .transactionResult(
+            org.mockito.ArgumentMatchers.<TransactionalCallable<?>>any(),
+            eq(Isolation.REPEATABLE_READ));
   }
 
   @Test
@@ -118,7 +124,11 @@ class DatabaseRetryTest {
         .thenThrow(failure)
         .thenReturn(expected);
 
-    assertSame(expected, rooms.findPage(UUID.randomUUID(), null, 0, 10));
+    assertSame(
+        expected,
+        rooms.findPage(
+            UUID.randomUUID(),
+            new RoomSearchCriteria(null, null, null, null, null, null, null, null, null, 0, 10)));
     verify(dsl, times(2))
         .transactionResult(
             org.mockito.ArgumentMatchers.<TransactionalCallable<RoomPage>>any(),

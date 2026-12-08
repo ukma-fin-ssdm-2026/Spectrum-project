@@ -5,6 +5,7 @@ package edu.ukma.ssdm.teamspectrum.db.jooq;
 
 
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms;
@@ -37,6 +38,11 @@ public class Public extends SchemaImpl {
      * The table <code>public.amenities</code>.
      */
     public final Amenities AMENITIES = Amenities.AMENITIES;
+
+    /**
+     * The table <code>public.bookings</code>.
+     */
+    public final Bookings BOOKINGS = Bookings.BOOKINGS;
 
     /**
      * The table <code>public.hotels</code>.
@@ -80,6 +86,7 @@ public class Public extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             Amenities.AMENITIES,
+            Bookings.BOOKINGS,
             Hotels.HOTELS,
             RoomAmenities.ROOM_AMENITIES,
             Rooms.ROOMS,

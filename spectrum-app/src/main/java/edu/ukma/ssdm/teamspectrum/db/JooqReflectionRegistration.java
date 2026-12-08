@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.db;
 
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.AmenitiesRecord;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.BookingsRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.HotelsRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomAmenitiesRecord;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
@@ -12,6 +13,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 @RegisterForReflection(
     targets = {
       AmenitiesRecord.class,
+      BookingsRecord.class,
       HotelsRecord.class,
       RoomAmenitiesRecord.class,
       RoomsRecord.class,

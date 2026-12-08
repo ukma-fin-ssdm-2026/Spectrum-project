@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppConfigProducer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.config</a> &gt; <span class="el_source">AppConfigProducer.java</span></div><h1>AppConfigProducer.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.config;
+
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.BookingConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.RetryConfig;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.RoomConfig;
+import edu.ukma.ssdm.teamspectrum.logic.booking.InventoryTransactionExecutor;
+import edu.ukma.ssdm.teamspectrum.logic.common.NonNegativeDuration;
+import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
+import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import io.quarkus.runtime.StartupEvent;
+import io.smallrye.common.annotation.Identifier;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+import java.time.Duration;
+import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+@ApplicationScoped
+<span class="fc" id="L24">public class AppConfigProducer {</span>
+  void initialize(@Observes StartupEvent event, AppConfig config) {
+    // Injecting the singleton creates and validates AppConfig before startup completes.
+<span class="fc" id="L27">  }</span>
+
+  @Produces
+  @Singleton
+  AppConfig appConfig(
+      @ConfigProperty(name = &quot;app.jwt.secret&quot;) String secret,
+      @ConfigProperty(name = &quot;app.jwt.issuer&quot;) String issuer,
+      @ConfigProperty(name = &quot;app.jwt.token-lifetime&quot;) Duration tokenLifetime,
+      @ConfigProperty(name = &quot;app.db.query-timeout-seconds&quot;) int queryTimeoutSeconds,
+      @ConfigProperty(name = &quot;app.db.transaction-timeout&quot;) Duration transactionTimeout,
+      @ConfigProperty(name = &quot;app.db.retry.max-retries&quot;) int maxRetries,
+      @ConfigProperty(name = &quot;app.db.retry.delay-millis&quot;) long delayMillis,
+      @ConfigProperty(name = &quot;app.db.retry.jitter-millis&quot;) long jitterMillis,
+      @ConfigProperty(name = &quot;app.db.retry.backoff-factor&quot;) int backoffFactor,
+      @ConfigProperty(name = &quot;app.db.retry.max-delay-millis&quot;) long maxDelayMillis,
+      @ConfigProperty(name = &quot;app.booking.lock-timeout&quot;, defaultValue = &quot;PT1S&quot;)
+          Duration bookingLockTimeout,
+      @ConfigProperty(name = &quot;app.booking.retry-budget&quot;, defaultValue = &quot;PT10S&quot;)
+          Duration bookingRetryBudget,
+      @ConfigProperty(name = &quot;app.room.lock-timeout&quot;, defaultValue = &quot;PT1S&quot;)
+          Duration roomLockTimeout,
+      @ConfigProperty(name = &quot;app.room.retry-budget&quot;, defaultValue = &quot;PT10S&quot;)
+          Duration roomRetryBudget,
+      @ConfigProperty(name = &quot;quarkus.scheduler.enabled&quot;, defaultValue = &quot;true&quot;)
+          boolean expirationEnabled,
+      Config config) {
+<span class="fc" id="L53">    var retry =</span>
+        new RetryConfig(
+            maxRetries,
+<span class="fc" id="L56">            new NonNegativeDuration(Duration.ofMillis(delayMillis)),</span>
+<span class="fc" id="L57">            new NonNegativeDuration(Duration.ofMillis(jitterMillis)),</span>
+            backoffFactor,
+<span class="fc" id="L59">            new NonNegativeDuration(Duration.ofMillis(maxDelayMillis)));</span>
+<span class="fc" id="L60">    return new AppConfig(</span>
+        new JwtConfig(secret, issuer, new PositiveDuration(tokenLifetime)),
+        new DbConfig(
+<span class="fc" id="L63">            new PositiveDuration(Duration.ofSeconds(queryTimeoutSeconds)),</span>
+            new PositiveDuration(transactionTimeout),
+            retry),
+        new BookingConfig(
+            new PositiveDuration(bookingLockTimeout),
+            new PositiveDuration(bookingRetryBudget),
+            expirationEnabled,
+<span class="fc" id="L70">            transactionRetry(config, &quot;app.booking.retry.&quot;, retry)),</span>
+        new RoomConfig(
+            new PositiveDuration(roomLockTimeout),
+            new PositiveDuration(roomRetryBudget),
+<span class="fc" id="L74">            transactionRetry(config, &quot;app.room.retry.&quot;, retry)));</span>
+  }
+
+  private static RetryConfig transactionRetry(Config config, String prefix, RetryConfig defaults) {
+<span class="fc" id="L78">    return new RetryConfig(</span>
+        config
+<span class="fc" id="L80">            .getOptionalValue(prefix + &quot;max-retries&quot;, Integer.class)</span>
+<span class="fc" id="L81">            .orElse(defaults.maxRetries()),</span>
+<span class="fc" id="L82">        retryDuration(config, prefix + &quot;delay-millis&quot;, defaults.delay()),</span>
+<span class="fc" id="L83">        retryDuration(config, prefix + &quot;jitter-millis&quot;, defaults.jitter()),</span>
+        config
+<span class="fc" id="L85">            .getOptionalValue(prefix + &quot;backoff-factor&quot;, Integer.class)</span>
+<span class="fc" id="L86">            .orElse(defaults.backoffFactor()),</span>
+<span class="fc" id="L87">        retryDuration(config, prefix + &quot;max-delay-millis&quot;, defaults.maxDelay()));</span>
+  }
+
+  private static NonNegativeDuration retryDuration(
+      Config config, String property, NonNegativeDuration fallback) {
+<span class="fc" id="L92">    return config</span>
+<span class="fc" id="L93">        .getOptionalValue(property, Long.class)</span>
+<span class="fc" id="L94">        .map(Duration::ofMillis)</span>
+<span class="fc" id="L95">        .map(NonNegativeDuration::new)</span>
+<span class="fc" id="L96">        .orElse(fallback);</span>
+  }
+
+  @Produces
+  @Singleton
+  JwtConfig jwtConfig(AppConfig config) {
+<span class="fc" id="L102">    return config.jwt();</span>
+  }
+
+  @Produces
+  @Singleton
+  DbConfig dbConfig(AppConfig config) {
+<span class="fc" id="L108">    return config.db();</span>
+  }
+
+  @Produces
+  @Singleton
+  RetryConfig retryConfig(AppConfig config) {
+<span class="fc" id="L114">    return config.db().retry();</span>
+  }
+
+  @Produces
+  @Singleton
+  BookingConfig bookingConfig(AppConfig config) {
+<span class="fc" id="L120">    return config.booking();</span>
+  }
+
+  @Produces
+  @Singleton
+  RoomConfig roomConfig(AppConfig config) {
+<span class="fc" id="L126">    return config.room();</span>
+  }
+
+  @Produces
+  @Singleton
+  RetryingTransactions bookingTransactions(
+      InventoryTransactionExecutor executor, BookingConfig config) {
+<span class="fc" id="L133">    return new RetryingTransactions(executor, config);</span>
+  }
+
+  @Produces
+  @Singleton
+  @Identifier(&quot;roomTransactions&quot;)
+  RetryingTransactions roomTransactions(InventoryTransactionExecutor executor, RoomConfig config) {
+<span class="fc" id="L140">    return new RetryingTransactions(executor, config);</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

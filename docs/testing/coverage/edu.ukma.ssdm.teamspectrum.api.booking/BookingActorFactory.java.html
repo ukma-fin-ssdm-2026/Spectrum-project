@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingActorFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.booking</a> &gt; <span class="el_source">BookingActorFactory.java</span></div><h1>BookingActorFactory.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.api.booking;
+
+import edu.ukma.ssdm.teamspectrum.api.common.parse.FieldIssue;
+import edu.ukma.ssdm.teamspectrum.api.common.parse.ParseResult;
+import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.booking.BookingActor;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@ApplicationScoped
+<span class="fc" id="L14">public class BookingActorFactory {</span>
+  public ParseResult&lt;BookingActor&gt; create(String subject, Set&lt;String&gt; groups) {
+    try {
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">      if (subject != null)</span>
+<span class="fc" id="L18">        return new ParseResult.Valid&lt;&gt;(</span>
+            new BookingActor(
+<span class="pc bpc" id="L20" title="2 of 4 branches missed.">                UUID.fromString(subject), groups != null &amp;&amp; groups.contains(Role.Values.WORKER)));</span>
+<span class="nc" id="L21">    } catch (IllegalArgumentException invalid) {</span>
+      // Invalid credentials are translated to 401 by the controller.
+<span class="nc" id="L23">    }</span>
+<span class="nc" id="L24">    return new ParseResult.Invalid&lt;&gt;(List.of(new FieldIssue(&quot;subject&quot;, &quot;Invalid token subject&quot;)));</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

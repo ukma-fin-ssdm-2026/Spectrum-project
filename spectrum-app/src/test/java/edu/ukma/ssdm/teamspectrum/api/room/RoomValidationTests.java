@@ -182,6 +182,16 @@ class RoomValidationTests {
   }
 
   @Test
+  void getRoomsParamsRequiresPairedStrictlyOrderedDates() {
+    LocalDate date = LocalDate.now().plusDays(1);
+    assertValid(getRoomsParams(date, date.plusDays(1), null, null, null));
+    assertInvalid("dateRangeValid", getRoomsParams(date, null, null, null, null));
+    assertInvalid("dateRangeValid", getRoomsParams(null, date, null, null, null));
+    assertInvalid("dateRangeValid", getRoomsParams(date, date, null, null, null));
+    assertInvalid("dateRangeValid", getRoomsParams(date.plusDays(1), date, null, null, null));
+  }
+
+  @Test
   void getRoomsParamsMinPriceRejectsNegativeValue() {
     assertInvalid("minPrice", getRoomsParams(null, null, new BigDecimal("-0.01"), null, null));
   }

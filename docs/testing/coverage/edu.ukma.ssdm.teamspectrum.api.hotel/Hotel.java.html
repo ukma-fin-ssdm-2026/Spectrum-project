@@ -1,5 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Hotel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.hotel</a> &gt; <span class="el_source">Hotel.java</span></div><h1>Hotel.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="uk"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Hotel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.api.hotel</a> &gt; <span class="el_source">Hotel.java</span></div><h1>Hotel.java</h1><pre class="source lang-java linenums">/* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.api.hotel;
+
+import static edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.CURRENCY;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -13,7 +15,15 @@ public record Hotel(
     @Schema(examples = {nameExample}) String name,
     Address address,
     @Schema(examples = {pictureUrlExample}) String pictureUrl,
-    @Schema(examples = {pricePerNightExample}) BigDecimal pricePerNight,
+    @Schema(
+            description = &quot;Lowest active room rate in USD, or null when unavailable&quot;,
+            nullable = true,
+            examples = {pricePerNightExample})
+        BigDecimal pricePerNight,
+    @Schema(
+            enumeration = {CURRENCY},
+            examples = {CURRENCY})
+        String priceCurrency,
     @DecimalMin(&quot;0.0&quot;) @DecimalMax(&quot;5.0&quot;) @Schema(examples = {ratingExample}) double rating,
     @Schema(examples = {amenitiesExample}) Set&lt;String&gt; amenities) {
   public static final String idExample = &quot;123e4567-e89b-12d3-a456-426614174000&quot;;
@@ -23,8 +33,8 @@ public record Hotel(
   static final String ratingExample = &quot;4.8&quot;;
   static final String amenitiesExample = &quot;Wi-Fi&quot;;
 
-<span class="fc" id="L26">  public Hotel {</span>
-<span class="fc" id="L27">    amenities = Set.copyOf(amenities);</span>
-<span class="fc" id="L28">  }</span>
+<span class="fc" id="L36">  public Hotel {</span>
+<span class="fc" id="L37">    amenities = Set.copyOf(amenities);</span>
+<span class="fc" id="L38">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

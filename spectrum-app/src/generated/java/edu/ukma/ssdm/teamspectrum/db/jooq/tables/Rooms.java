@@ -8,6 +8,7 @@ import edu.ukma.ssdm.teamspectrum.db.jooq.Keys;
 import edu.ukma.ssdm.teamspectrum.db.jooq.Public;
 import edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomStatus;
 import edu.ukma.ssdm.teamspectrum.db.jooq.enums.RoomType;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BookingsPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HotelsPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.RoomAmenitiesPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.RoomsRecord;
@@ -96,6 +97,11 @@ public class Rooms extends TableImpl<RoomsRecord> {
      * The column <code>public.rooms.room_status</code>.
      */
     public final TableField<RoomsRecord, RoomStatus> ROOM_STATUS = createField(DSL.name("room_status"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(RoomStatus.class), this, "");
+
+    /**
+     * The column <code>public.rooms.booking_revision</code>.
+     */
+    public final TableField<RoomsRecord, Long> BOOKING_REVISION = createField(DSL.name("booking_revision"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
 
     private Rooms(Name alias, Table<RoomsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -189,6 +195,19 @@ public class Rooms extends TableImpl<RoomsRecord> {
             _hotels = new HotelsPath(this, Keys.ROOMS__ROOMS_HOTEL_ID_FKEY, null);
 
         return _hotels;
+    }
+
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, Keys.BOOKINGS__BOOKINGS_ROOM_ID_HOTEL_ID_FKEY.getInverseKey());
+
+        return _bookings;
     }
 
     private transient RoomAmenitiesPath _roomAmenities;
