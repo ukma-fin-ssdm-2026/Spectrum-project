@@ -142,3 +142,36 @@ curl -i -X POST "$BASE_URL/v1/auth/login" \
 ```
 
 The API definition is in [openapi.yaml](openapi.yaml). Query values are case-sensitive enum values; the room sort order is `ASC` or `DESC`.
+
+## Bookings and hotel policy
+
+Create a booking with a client cookie. Replace dates with a future stay and save the returned
+`bookingId` as `BOOKING_ID`:
+
+```sh
+curl -i -X POST "$BASE_URL/v1/api/bookings" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d "{\"hotelId\":\"$HOTEL_ID\",\"roomId\":\"$ROOM_ID\",\"checkIn\":\"2030-06-05\",\"checkOut\":\"2030-06-07\"}"
+
+# A worker approves a pending booking with an empty request body.
+curl -i -X PUT "$BASE_URL/v1/api/bookings/$BOOKING_ID" \
+  -H 'Content-Type: application/json' -b worker-cookies.txt
+
+# The owning client may cancel before check-in. Workers may cancel at any time.
+curl -i -X DELETE "$BASE_URL/v1/api/bookings/$BOOKING_ID" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d '{"reason":"Plans changed"}'
+
+# ADMIN configures policy independently for each hotel.
+curl -i -X PUT "$BASE_URL/v1/api/hotels/$HOTEL_ID/booking-settings" \
+  -H 'Content-Type: application/json' -b cookies.txt \
+  -d '{"pendingBookingExpiration":"PT24H","checkInTime":"15:00","checkOutTime":"11:00","timeZone":"Europe/Kyiv"}'
+```
+
+Save the worker's login cookie in `worker-cookies.txt` for the approval example. Approval and
+cancellation both require the JSON header, including when the body is empty. A successful
+response returns the booking with status `APPROVED` or `CANCELLED`. Repeating approval on an
+approved booking or cancellation on a cancelled booking returns the existing booking.
+The PUT request requires `checkOutTime` in the hotel's local time. It must be at or before
+`checkInTime`. The default is 11:00. Policy changes apply to future bookings and existing
+bookings retain their snapshots.
