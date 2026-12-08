@@ -410,6 +410,20 @@
         "type" : "string",
         "enum" : [ "SINGLE", "DOUBLE", "SUITE" ]
       },
+      "SessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "examples" : [ "worker@example.com" ]
+          },
+          "role" : {
+            "type" : "string",
+            "examples" : [ "WORKER" ],
+            "enum" : [ "CLIENT", "WORKER", "ADMIN" ]
+          }
+        }
+      },
       "SortOrder" : {
         "type" : "string",
         "enum" : [ "Asc", "Desc" ]
@@ -1089,6 +1103,43 @@
         }
       }
     },
+    "/v1/api/session" : {
+      "delete" : {
+        "summary" : "Log out",
+        "description" : "Expires the auth cookie",
+        "tags" : [ "Authentication" ],
+        "responses" : {
+          "204" : {
+            "description" : "Logged out"
+          }
+        }
+      },
+      "get" : {
+        "summary" : "Get the logged-in user",
+        "tags" : [ "Authentication" ],
+        "responses" : {
+          "200" : {
+            "description" : "The user of the auth cookie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not logged in"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ ]
+        } ]
+      }
+    },
     "/v1/auth/login" : {
       "post" : {
         "summary" : "Log in and receive an access token",
@@ -1218,7 +1269,7 @@
   },
   "info" : {
     "title" : "spectrum-app API",
-    "version" : "0.2.0"
+    "version" : "0.3.0"
   },
   "servers" : [ {
     "url" : "http://localhost:8080",

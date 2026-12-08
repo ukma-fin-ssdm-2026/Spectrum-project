@@ -1,0 +1,70 @@
+.amenity-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    /* border: 1px solid #dcdcdc; */
+    border-radius: 8px;
+    cursor: pointer;
+    background-color: white;
+    transition: all 0.2s ease;
+    user-select: none;
+    width:100%;
+  }
+  
+  .amenity-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  
+  .amenity-checkbox {
+    width: 18px;
+    height: 18px;
+    border: 0px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+  }
+  
+  .amenity-option input:checked + .amenity-checkbox {
+    background-color: #694040;
+    /* border-color: #694040; */
+  }
+  
+  .amenity-option input:checked + .amenity-checkbox::after {
+    /* content: "✓"; */
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  
+  .amenity-option:has(input:checked) {
+    /* border-color: #694040; */
+    background-color: #8997c7;
+    color: #fff;
+  }
+  
+  /* Hover */
+  .amenity-option:hover {
+    border-color: #694040;
+  }
+  
+  /* Keyboard accessibility */
+  .amenity-option input:focus-visible + .amenity-checkbox {
+    outline: 2px solid #a77b7b;
+    outline-offset: 3px;
+  }
+  
+  .amenities-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .amenities-area{
+    height: 180px;
+    overflow-y: auto;
+  }
