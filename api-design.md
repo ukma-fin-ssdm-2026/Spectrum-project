@@ -48,6 +48,8 @@ fields:
 |--------|------|---------|---------|----------------------------|
 | POST | `/v1/auth/register` | Register a client account | 201 | 400, 409 |
 | POST | `/v1/auth/login` | Log in and issue an access token | 200 | 400, 401 |
+| POST | `/v1/auth/register/worker` | Complete worker registration with a one-time invitation token | 201 | 400, 409, 410 |
+| POST | `/v1/api/admin/worker-invitations` | Create a one-time worker registration link (ADMIN) | 201 | 400, 401, 403, 409 |
 | POST | `/v1/api/hotels` | Create a hotel (WORKER or ADMIN) | 201 | 400, 401, 403, 409 |
 | GET | `/v1/api/hotels` | Search and list hotels | 200 | 400 |
 | GET | `/v1/api/hotels/{hotelId}` | Get one hotel | 200 | 400, 404 |
@@ -68,6 +70,13 @@ characters). New accounts receive the `CLIENT` role. Login accepts a valid email
 password. Successful registration and login return `expiresIn` in the JSON body and set an
 `access_token` cookie with `HttpOnly`, `Secure`, and `SameSite=Lax` attributes, scoped to `/v1/api`.
 The cookie carries the JWT used to authorize protected hotel and room writes.
+
+Workers are not registered by themselves: an administrator creates an invitation
+(`POST /v1/api/admin/worker-invitations` with the worker's email) and sends the returned
+`registrationUrl` (`WORKER_REGISTRATION_URL?token=...`, valid until `expiresAt`). The worker
+completes the registration with the token and a password (`POST /v1/auth/register/worker`); an
+expired or used token gives `410 Gone`. The first administrator is created at startup from
+`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` when `BOOTSTRAP_ADMIN_ENABLED=true`.
 
 ### Hotel and room search
 
@@ -127,7 +136,7 @@ and response schemas close to the implementation. The application writes the gen
 ### Pagination
 
 Lists use page-based offset pagination with defaults `page=0` and `limit=10`, and a maximum limit
-of 100. The response wraps items with `totalItems`, `totalPages`, `currentPage`, and `limit`.
+of 100. The page is limited so that `page × limit` fits into an `int` (PR #112). The response wraps items with `totalItems`, `totalPages`, `currentPage`, and `limit`.
 
 ### Current search limitations
 
