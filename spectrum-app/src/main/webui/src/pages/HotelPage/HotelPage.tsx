@@ -99,7 +99,7 @@ export function HotelPage() {
         <h1>{hotel.name}</h1>
         <p className="muted">{addressLine(hotel.address)}</p>
         <p>
-          <span className="price">{hotelPrice(hotel.pricePerNight)}</span> · ★ {Number(hotel.rating || 0).toFixed(1)}
+          <span className="price">{hotelPrice(hotel.pricePerNight, hotel.priceCurrency ?? "UAH")}</span> · ★ {Number(hotel.rating || 0).toFixed(1)}
         </p>
         <Chips items={hotel.amenities ?? []} />
       </div>
