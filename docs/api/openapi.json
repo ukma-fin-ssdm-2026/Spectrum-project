@@ -1823,7 +1823,7 @@
   },
   "info" : {
     "title" : "spectrum-app API",
-    "version" : "0.4.1"
+    "version" : "0.4.0"
   },
   "servers" : [ {
     "url" : "http://localhost:8080",

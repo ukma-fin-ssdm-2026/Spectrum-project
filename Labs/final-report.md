@@ -40,7 +40,8 @@ and the [functional requirements](../docs/requirements/requirements.md):
 same origin: hotel search with a date range calendar and collapsible price (with NBU currency
 conversion), rating and amenity filters; hotel page with rooms and booking; "My bookings" with
 cancellation and, for workers, approval of bookings; login, registration and worker registration from an invitation; hotel and room
-management with an amenity picker for workers; invitations for the administrator. All texts and
+management with an amenity picker for workers (amenities come from a catalog of 20 seeded
+entries, `GET /v1/api/hotels/amenities`); invitations for the administrator. All texts and
 validation messages are in Ukrainian.
 
 ## 3. How to run and check
@@ -133,7 +134,7 @@ Commit history and pull requests are on GitHub; the lines below summarise them.
   (PR #64); initial test plan (PR #78); password logging fix (PR #81); PostgreSQL, Flyway and jOOQ
   (PR #84); rooms (PR #92); refactoring round 1 and the SonarQube Cloud report (PR #94, #96);
   deployment on Render (PR #99); reliability (PR #101, #104); worker invitations and the
-  administrator bootstrap; bookings (PR #115); date pickers and the amenity picker in the web
+  administrator bootstrap; bookings (PR #115); amenity catalog (PR #119); date pickers and the amenity picker in the web
   client (PR #116).
 - **Вероніка:** requirements, user stories and RTM; STRIDE threat model and sequence diagram;
   code quality policy and static analysis report; TDD (PR #67); security fixes in PR #87; test
@@ -158,8 +159,6 @@ Commit history and pull requests are on GitHub; the lines below summarise them.
   rates only at those moments. It depends on the external Frankfurter rate service; when it is
   unavailable, the price is not recalculated.
 - Rooms with a current or future booking cannot be edited at all, even for amenities.
-- The amenity picker in the web client expects an endpoint listing all amenities
-  (`/v1/api/hotels/amenities`) that the API does not have yet, so it shows a placeholder list.
 - SonarQube Cloud analysis fails with `403` because the token expired (only the course
   instructor can renew it); the last analyses are in the refactoring report.
 
