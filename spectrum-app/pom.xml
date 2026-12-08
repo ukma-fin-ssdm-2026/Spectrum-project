@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>edu.ukma.ssdm.teamspectrum</groupId>
     <artifactId>spectrum-app</artifactId>
-    <version>0.3.1</version>
+    <version>0.4.1</version>
     <packaging>quarkus</packaging>
 
     <properties>
@@ -24,6 +24,7 @@
         <spotbugs-plugin.version>4.10.4.1</spotbugs-plugin.version>
         <jacoco-plugin.version>0.8.14</jacoco-plugin.version>
         <jooq.version>3.21.9</jooq.version>
+        <spotless.ratchetFrom>origin/main</spotless.ratchetFrom>
         <flyway.version>12.0.0</flyway.version>
         <postgresql-driver.version>42.7.13</postgresql-driver.version>
         <jooq.codegen.url>jdbc:postgresql://localhost:5433/spectrum</jooq.codegen.url>
@@ -51,6 +52,10 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-scheduler</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
@@ -117,6 +122,10 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -269,7 +278,7 @@
                 <version>3.10.3</version>
                 <configuration>
                     <!-- optional: limit format enforcement to just the files changed by this feature branch -->
-                    <ratchetFrom>origin/main</ratchetFrom>
+                    <ratchetFrom>${spotless.ratchetFrom}</ratchetFrom>
                     <formats>
                         <!-- you can define as many formats as you want, each is independent -->
                         <format>
@@ -463,7 +472,7 @@
                                 <database>
                                     <name>org.jooq.meta.postgres.PostgresDatabase</name>
                                     <inputSchema>public</inputSchema>
-                                    <includes>users|user_role|hotels|amenities|rooms|room_amenities|room_type|room_status|worker_invitations</includes>
+                                    <includes>users|user_role|hotels|amenities|rooms|room_amenities|room_type|room_status|worker_invitations|bookings|booking_status</includes>
                                 </database>
                                 <target>
                                     <packageName>edu.ukma.ssdm.teamspectrum.db.jooq</packageName>

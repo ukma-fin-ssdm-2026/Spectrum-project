@@ -7,8 +7,8 @@ This project uses Quarkus, the Supersonic Subatomic Java Framework.
 ## Application configuration
 
 [AppConfig](src/main/java/edu/ukma/ssdm/teamspectrum/config/AppConfig.java) is an immutable record created and validated at startup by
-[AppConfigProducer](src/main/java/edu/ukma/ssdm/teamspectrum/config/AppConfigProducer.java). It contains `JwtConfig` and `DbConfig`; the latter contains
-`RetryConfig`. All three nested records are also available for constructor injection:
+[AppConfigProducer](src/main/java/edu/ukma/ssdm/teamspectrum/config/AppConfigProducer.java). It contains `JwtConfig`, `DbConfig` and `BookingConfig`; database settings contain
+`RetryConfig`. These nested records are also available for constructor injection:
 
 ```java
 import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
@@ -25,7 +25,7 @@ query timeout for jOOQ. JWT lifetime and query timeout must be at least one seco
 the transaction timeout must fit PostgreSQL's integer millisecond range.
 
 Configure values in [application.properties](src/main/resources/application.properties) under `app.jwt.*`
-and `app.db.*`, or override them through Quarkus configuration sources. For example,
+and `app.db.*`, with booking infrastructure under `app.booking.*`, or override them through Quarkus configuration sources. For example,
 `APP_DB_QUERY_TIMEOUT_SECONDS=8` and `APP_DB_RETRY_MAX_RETRIES=2` override their
 defaults. The JWT secret still comes from `JWT_SECRET`.
 

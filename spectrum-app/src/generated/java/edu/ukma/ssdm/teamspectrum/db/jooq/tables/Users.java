@@ -7,6 +7,7 @@ package edu.ukma.ssdm.teamspectrum.db.jooq.tables;
 import edu.ukma.ssdm.teamspectrum.db.jooq.Keys;
 import edu.ukma.ssdm.teamspectrum.db.jooq.Public;
 import edu.ukma.ssdm.teamspectrum.db.jooq.enums.UserRole;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BookingsPath;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.records.UsersRecord;
 
 import java.util.Arrays;
@@ -16,9 +17,13 @@ import java.util.UUID;
 
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.ForeignKey;
+import org.jooq.InverseForeignKey;
 import org.jooq.Name;
+import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
+import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -103,6 +108,39 @@ public class Users extends TableImpl<UsersRecord> {
         this(DSL.name("users"), null);
     }
 
+    public <O extends Record> Users(Table<O> path, ForeignKey<O, UsersRecord> childPath, InverseForeignKey<O, UsersRecord> parentPath) {
+        super(path, childPath, parentPath, USERS);
+    }
+
+    /**
+     * A subtype implementing {@link Path} for simplified path-based joins.
+     */
+    public static class UsersPath extends Users implements Path<UsersRecord> {
+
+        private static final long serialVersionUID = 1L;
+        public <O extends Record> UsersPath(Table<O> path, ForeignKey<O, UsersRecord> childPath, InverseForeignKey<O, UsersRecord> parentPath) {
+            super(path, childPath, parentPath);
+        }
+        private UsersPath(Name alias, Table<UsersRecord> aliased) {
+            super(alias, aliased);
+        }
+
+        @Override
+        public UsersPath as(String alias) {
+            return new UsersPath(DSL.name(alias), this);
+        }
+
+        @Override
+        public UsersPath as(Name alias) {
+            return new UsersPath(alias, this);
+        }
+
+        @Override
+        public UsersPath as(Table<?> alias) {
+            return new UsersPath(alias.getQualifiedName(), this);
+        }
+    }
+
     @Override
     public Schema getSchema() {
         return aliased() ? null : Public.PUBLIC;
@@ -116,6 +154,19 @@ public class Users extends TableImpl<UsersRecord> {
     @Override
     public List<UniqueKey<UsersRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.USERS_EMAIL_KEY);
+    }
+
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, Keys.BOOKINGS__BOOKINGS_CLIENT_ID_FKEY.getInverseKey());
+
+        return _bookings;
     }
 
     @Override

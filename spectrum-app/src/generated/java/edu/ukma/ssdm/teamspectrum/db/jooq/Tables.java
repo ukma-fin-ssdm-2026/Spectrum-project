@@ -5,6 +5,7 @@ package edu.ukma.ssdm.teamspectrum.db.jooq;
 
 
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities;
+import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms;
@@ -22,6 +23,11 @@ public class Tables {
      * The table <code>public.amenities</code>.
      */
     public static final Amenities AMENITIES = Amenities.AMENITIES;
+
+    /**
+     * The table <code>public.bookings</code>.
+     */
+    public static final Bookings BOOKINGS = Bookings.BOOKINGS;
 
     /**
      * The table <code>public.hotels</code>.

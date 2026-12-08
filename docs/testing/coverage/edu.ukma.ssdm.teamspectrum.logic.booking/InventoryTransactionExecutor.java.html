@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InventoryTransactionExecutor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">InventoryTransactionExecutor.java</span></div><h1>InventoryTransactionExecutor.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.DbConfig;
+import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.jooq.DSLContext;
+import org.jooq.Isolation;
+import org.jooq.impl.DSL;
+
+/** Runs one transaction attempt with timeouts capped by the operation deadline. */
+@ApplicationScoped
+public class InventoryTransactionExecutor {
+  private final DSLContext dsl;
+  private final DbConfig dbConfig;
+
+  @Inject
+  @SuppressFBWarnings(
+      value = &quot;EI_EXPOSE_REP2&quot;,
+      justification = &quot;CDI injects shared infrastructure and immutable application configuration&quot;)
+<span class="fc" id="L23">  public InventoryTransactionExecutor(DSLContext dsl, DbConfig dbConfig) {</span>
+<span class="fc" id="L24">    this.dsl = dsl;</span>
+<span class="fc" id="L25">    this.dbConfig = dbConfig;</span>
+<span class="fc" id="L26">  }</span>
+
+  public &lt;T&gt; T execute(InventoryTransactionInvocation&lt;T&gt; invocation, PositiveDuration lockTimeout) {
+<span class="fc" id="L29">    invocation.remainingMillis();</span>
+<span class="fc" id="L30">    return dsl.transactionResult(</span>
+        configuration -&gt; {
+<span class="fc" id="L32">          DSLContext tx = DSL.using(configuration);</span>
+<span class="fc" id="L33">          tx.setLocal(</span>
+                  &quot;transaction_timeout&quot;,
+<span class="fc" id="L35">                  DSL.inline(</span>
+<span class="fc" id="L36">                      Math.min(</span>
+<span class="fc" id="L37">                          dbConfig.transactionTimeout().value().toMillis(),</span>
+<span class="fc" id="L38">                          invocation.remainingMillis())))</span>
+<span class="fc" id="L39">              .execute();</span>
+<span class="fc" id="L40">          tx.setLocal(</span>
+                  &quot;lock_timeout&quot;,
+<span class="fc" id="L42">                  DSL.inline(</span>
+<span class="fc" id="L43">                      Math.min(lockTimeout.value().toMillis(), invocation.remainingMillis())))</span>
+<span class="fc" id="L44">              .execute();</span>
+<span class="fc" id="L45">          tx.setLocal(</span>
+                  &quot;statement_timeout&quot;,
+<span class="fc" id="L47">                  DSL.inline(</span>
+<span class="fc" id="L48">                      Math.min(</span>
+<span class="fc" id="L49">                          dbConfig.queryTimeout().value().toMillis(),</span>
+<span class="fc" id="L50">                          invocation.remainingMillis())))</span>
+<span class="fc" id="L51">              .execute();</span>
+<span class="fc" id="L52">          invocation.remainingMillis();</span>
+<span class="fc" id="L53">          return invocation.operation().apply(tx);</span>
+        },
+        Isolation.REPEATABLE_READ);
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

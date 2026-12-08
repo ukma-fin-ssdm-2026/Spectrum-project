@@ -7,6 +7,7 @@ package edu.ukma.ssdm.teamspectrum.db.jooq.tables.records;
 import edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.UUID;
 
 import org.jooq.Record1;
@@ -147,6 +148,62 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
         return (Double) get(8);
     }
 
+    /**
+     * Setter for <code>public.hotels.pending_booking_expiration_seconds</code>.
+     */
+    public void setPendingBookingExpirationSeconds(Long value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>public.hotels.pending_booking_expiration_seconds</code>.
+     */
+    public Long getPendingBookingExpirationSeconds() {
+        return (Long) get(9);
+    }
+
+    /**
+     * Setter for <code>public.hotels.check_in_time</code>.
+     */
+    public void setCheckInTime(LocalTime value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>public.hotels.check_in_time</code>.
+     */
+    public LocalTime getCheckInTime() {
+        return (LocalTime) get(10);
+    }
+
+    /**
+     * Setter for <code>public.hotels.time_zone</code>.
+     */
+    public void setTimeZone(String value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>public.hotels.time_zone</code>.
+     */
+    public String getTimeZone() {
+        return (String) get(11);
+    }
+
+    /**
+     * Setter for <code>public.hotels.check_out_time</code>.
+     */
+    public void setCheckOutTime(LocalTime value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>public.hotels.check_out_time</code>.
+     */
+    public LocalTime getCheckOutTime() {
+        return (LocalTime) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -170,7 +227,7 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
     /**
      * Create a detached, initialised HotelsRecord
      */
-    public HotelsRecord(UUID id, String name, String city, String district, String street, Integer buildingNumber, String pictureUrl, BigDecimal pricePerNight, Double rating) {
+    public HotelsRecord(UUID id, String name, String city, String district, String street, Integer buildingNumber, String pictureUrl, BigDecimal pricePerNight, Double rating, Long pendingBookingExpirationSeconds, LocalTime checkInTime, String timeZone, LocalTime checkOutTime) {
         super(Hotels.HOTELS);
 
         setId(id);
@@ -182,6 +239,10 @@ public class HotelsRecord extends UpdatableRecordImpl<HotelsRecord> {
         setPictureUrl(pictureUrl);
         setPricePerNight(pricePerNight);
         setRating(rating);
+        setPendingBookingExpirationSeconds(pendingBookingExpirationSeconds);
+        setCheckInTime(checkInTime);
+        setTimeZone(timeZone);
+        setCheckOutTime(checkOutTime);
         resetTouchedOnNotNull();
     }
 }

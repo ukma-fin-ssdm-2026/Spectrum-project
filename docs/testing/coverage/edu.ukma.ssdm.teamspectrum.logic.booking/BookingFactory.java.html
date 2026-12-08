@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">spectrum-app</a> &gt; <a href="index.source.html" class="el_package">edu.ukma.ssdm.teamspectrum.logic.booking</a> &gt; <span class="el_source">BookingFactory.java</span></div><h1>BookingFactory.java</h1><pre class="source lang-java linenums">/* (C)2026 */
+package edu.ukma.ssdm.teamspectrum.logic.booking;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Creates a booking from values read under the inventory locks; no database or clock access. */
+public final class BookingFactory {
+  private BookingFactory() {}
+
+<span class="fc" id="L17">  public record InventorySnapshot(</span>
+      UUID hotelId,
+      boolean active,
+      long expirationSeconds,
+      LocalTime checkInTime,
+      String timeZone,
+      BigDecimal pricePerNight,
+      String currency) {}
+
+  public static Optional&lt;BookingRecord&gt; create(
+      UUID bookingId,
+      UUID clientId,
+      CreateBookingCommand command,
+      InventorySnapshot inventory,
+      Instant now) {
+<span class="fc" id="L32">    ZoneId zone = ZoneId.of(inventory.timeZone());</span>
+<span class="fc" id="L33">    Instant checkIn = command.checkIn().atTime(inventory.checkInTime()).atZone(zone).toInstant();</span>
+<span class="pc bpc" id="L34" title="2 of 4 branches missed.">    if (!inventory.active() || !now.isBefore(checkIn)) return Optional.empty();</span>
+    Instant cutoff =
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        Duration.ofSeconds(inventory.expirationSeconds()).compareTo(Duration.between(now, checkIn))</span>
+<span class="fc" id="L37">                &lt; 0</span>
+<span class="fc" id="L38">            ? checkIn.minusSeconds(inventory.expirationSeconds())</span>
+<span class="pc" id="L39">            : null;</span>
+<span class="fc" id="L40">    return Optional.of(</span>
+        new BookingRecord(
+            bookingId,
+<span class="fc" id="L43">            inventory.hotelId(),</span>
+<span class="fc" id="L44">            command.roomId(),</span>
+            clientId,
+<span class="fc" id="L46">            command.checkIn(),</span>
+<span class="fc" id="L47">            command.checkOut(),</span>
+            BookingStatus.PENDING,
+            checkIn,
+<span class="fc" id="L50">            command.checkOut().atStartOfDay(zone).toInstant(),</span>
+            cutoff,
+            now,
+            null,
+            null,
+            null,
+<span class="fc" id="L56">            inventory.pricePerNight(),</span>
+<span class="fc" id="L57">            inventory.currency(),</span>
+            inventory
+<span class="fc" id="L59">                .pricePerNight()</span>
+<span class="fc" id="L60">                .multiply(</span>
+<span class="fc" id="L61">                    BigDecimal.valueOf(</span>
+<span class="fc" id="L62">                        ChronoUnit.DAYS.between(command.checkIn(), command.checkOut())))));</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

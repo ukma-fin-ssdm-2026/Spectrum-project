@@ -15,31 +15,30 @@ public class HotelServiceImpl implements HotelService {
   @SuppressFBWarnings(
       value = &quot;EI_EXPOSE_REP2&quot;,
       justification = &quot;The repository is an intentionally shared injected dependency.&quot;)
-<span class="fc" id="L18">  public HotelServiceImpl(HotelRepository repository) {</span>
-<span class="fc" id="L19">    this.repository = repository;</span>
-<span class="fc" id="L20">  }</span>
+<span class="nc" id="L18">  public HotelServiceImpl(HotelRepository repository) {</span>
+<span class="nc" id="L19">    this.repository = repository;</span>
+<span class="nc" id="L20">  }</span>
 
   @Override
   public HotelSearchPage search(HotelSearchCriteria criteria) {
-<span class="fc" id="L24">    int offset = Math.multiplyExact(criteria.page(), criteria.limit());</span>
-<span class="fc" id="L25">    return new HotelSearchPage(</span>
-<span class="fc" id="L26">        repository.search(criteria, offset, criteria.limit()), repository.count(criteria));</span>
+<span class="nc" id="L24">    int offset = Math.multiplyExact(criteria.page(), criteria.limit());</span>
+<span class="nc" id="L25">    return repository.findPage(criteria, offset, criteria.limit());</span>
   }
 
   @Override
   public HotelMutationResult save(HotelRecord hotel) {
-<span class="fc" id="L31">    var existing = repository.findByName(hotel.name());</span>
-<span class="fc bfc" id="L32" title="All 2 branches covered.">    if (existing.isPresent()) {</span>
-<span class="fc" id="L33">      return new HotelMutationResult.NameConflict();</span>
+<span class="nc" id="L30">    var existing = repository.findByName(hotel.name());</span>
+<span class="nc bnc" id="L31" title="All 2 branches missed.">    if (existing.isPresent()) {</span>
+<span class="nc" id="L32">      return new HotelMutationResult.NameConflict();</span>
     } else {
-<span class="fc" id="L35">      repository.add(hotel);</span>
-<span class="fc" id="L36">      return new HotelMutationResult.Success(hotel);</span>
+<span class="nc" id="L34">      repository.add(hotel);</span>
+<span class="nc" id="L35">      return new HotelMutationResult.Success(hotel);</span>
     }
   }
 
   @Override
   public Optional&lt;HotelRecord&gt; findById(UUID id) {
-<span class="nc" id="L42">    return repository.findById(id);</span>
+<span class="nc" id="L41">    return repository.findById(id);</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

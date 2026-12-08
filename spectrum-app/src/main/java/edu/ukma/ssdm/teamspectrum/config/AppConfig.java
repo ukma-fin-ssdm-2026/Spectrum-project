@@ -3,14 +3,52 @@ package edu.ukma.ssdm.teamspectrum.config;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.NonNegativeDuration;
 import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
+import java.time.Duration;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /** Immutable application settings, assembled once at startup. */
-public record AppConfig(JwtConfig jwt, DbConfig db) {
+public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking, RoomConfig room) {
   public AppConfig {
     Objects.requireNonNull(jwt, "JWT configuration must not be null");
     Objects.requireNonNull(db, "Database configuration must not be null");
+    Objects.requireNonNull(booking, "Booking configuration must not be null");
+    Objects.requireNonNull(room, "Room configuration must not be null");
+  }
+
+  public record BookingConfig(
+      PositiveDuration lockTimeout,
+      PositiveDuration retryBudget,
+      boolean expirationEnabled,
+      RetryConfig retry)
+      implements TransactionRetryConfig {
+    public BookingConfig {
+      validateTransactionRetry(lockTimeout, retryBudget, retry);
+    }
+  }
+
+  public record RoomConfig(
+      PositiveDuration lockTimeout, PositiveDuration retryBudget, RetryConfig retry)
+      implements TransactionRetryConfig {
+    public RoomConfig {
+      validateTransactionRetry(lockTimeout, retryBudget, retry);
+    }
+
+    @Override
+    public boolean expirationEnabled() {
+      return false;
+    }
+  }
+
+  private static void validateTransactionRetry(
+      PositiveDuration lockTimeout, PositiveDuration retryBudget, RetryConfig retry) {
+    Objects.requireNonNull(lockTimeout, "Transaction lock timeout must not be null");
+    Objects.requireNonNull(retryBudget, "Transaction retry budget must not be null");
+    Objects.requireNonNull(retry, "Retry configuration must not be null");
+    // Monotonic deadlines require a budget representable in nanoseconds.
+    if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0) {
+      throw new ArithmeticException("Transaction retry budget exceeds the nanosecond range");
+    }
   }
 
   public record JwtConfig(String secret, String issuer, PositiveDuration tokenLifetime) {
