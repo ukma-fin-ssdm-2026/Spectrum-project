@@ -98,6 +98,7 @@ invitation, hotel and room creation, validation errors).
 - [Debugging log](docs/testing/debugging-log.md)
 - [Testing strategy](docs/testing/testing-strategy.md)
 - [Testing plan](docs/validation/test-plan.md)
+- [Review log](docs/validation/review-log.md)
 
 ### Code quality:
 
