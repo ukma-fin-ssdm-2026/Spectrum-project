@@ -1,5 +1,7 @@
 import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import { datePattern, isoToUa, uaToIso } from "../format";
+import { 
+  // datePattern, isoToUa,
+   uaToIso } from "../format";
 import { apiFormErrors, checkForm, hasErrors, noErrors, type FormErrors } from "../validation";
 
 /** Trimmed form values by input name; date fields (data-date) are converted to ISO. */
@@ -25,7 +27,7 @@ export function Field({ label, error, children }: FieldProps) {
   );
 }
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; name: string; errors: FormErrors };
+export type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; name: string; errors: FormErrors };
 
 export function Input({ label, errors, className, ...props }: InputProps) {
   const error = errors.fields[props.name];
@@ -37,20 +39,20 @@ export function Input({ label, errors, className, ...props }: InputProps) {
 }
 
 /** Text field for дд.мм.рррр dates; formValues converts it to ISO. */
-export function DateInput({ value, ...props }: Omit<InputProps, "value"> & { value?: string | null }) {
-  return (
-    <Input
-      {...props}
-      defaultValue={isoToUa(value)}
-      placeholder="дд.мм.рррр"
-      inputMode="numeric"
-      pattern={datePattern}
-      maxLength={10}
-      autoComplete="off"
-      data-date=""
-    />
-  );
-}
+// export function DateInput({ value, ...props }: Omit<InputProps, "value"> & { value?: string | null }) {
+//   return (
+//     <Input
+//       {...props}
+//       defaultValue={isoToUa(value)}
+//       placeholder="дд.мм.рррр"
+//       inputMode="numeric"
+//       pattern={datePattern}
+//       maxLength={10}
+//       autoComplete="off"
+//       data-date=""
+//     />
+//   );
+// }
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorText, queryString, type Hotel, type Page } from "../api";
-import { DateInput, FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
+import { FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
+import { CustomDatePicker } from "../components/Common/DatePicker/CustomDatePicker";
 import { Chips, Pager } from "../components/Layout";
 import { addressLine, hotelPrice, listFromText, money } from "../format";
 import { currencies, fromUah, isCurrency, loadRates, toUah, type Currency, type Rates } from "../rates";
@@ -129,8 +130,7 @@ export function HotelsPage() {
         <FormAlert errors={errors} />
         <div className="search-main">
           <Input label="Місто або район" name="location" errors={errors} defaultValue={params.get("location") ?? ""} placeholder="Kyiv" maxLength={30} />
-          <DateInput label="Заїзд" name="checkIn" errors={errors} value={params.get("checkIn")} />
-          <DateInput label="Виїзд" name="checkOut" errors={errors} value={params.get("checkOut")} />
+          <CustomDatePicker checkIn={params.get("checkIn")} checkOut={params.get("checkOut")} />
           <Select label="Сортувати за" name="sortBy" defaultValue={params.get("sortBy") ?? "RATING"} options={[["RATING", "рейтингом"], ["PRICE_PER_NIGHT", "ціною"]]} />
           <Select label="Порядок" name="sortOrder" defaultValue={params.get("sortOrder") ?? "DESC"} options={[["DESC", "спадання"], ["ASC", "зростання"]]} />
         </div>

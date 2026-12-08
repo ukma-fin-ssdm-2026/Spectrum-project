@@ -2,7 +2,7 @@ import { HashRouter, Link, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { AuthPage, InvitationsPage, NewHotelPage, WorkerRegistrationPage } from "./pages/AccountPages";
 import { BookingsPage } from "./pages/BookingsPage";
-import { HotelPage } from "./pages/HotelPage";
+import { HotelPage } from "./pages/HotelPage/HotelPage";
 import { HotelsPage } from "./pages/HotelsPage";
 import { SessionProvider } from "./session";
 

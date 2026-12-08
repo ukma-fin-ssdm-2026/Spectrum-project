@@ -1,76 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, errorText, queryString, type Hotel, type Page, type Room } from "../api";
-import { DateInput, FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
-import { Chips, Pager } from "../components/Layout";
-import { addressLine, hotelPrice, listFromText, money, roomTypeNames } from "../format";
-import { isStaff, useSession } from "../session";
+import { api, errorText, queryString, type Hotel, type Page, type Room } from "../../api";
+import { FormAlert, Select, formValues, useFormSubmit } from "../../components/Form";
+import { Chips, Pager } from "../../components/Layout";
+import { addressLine, hotelPrice,  money, roomTypeNames } from "../../format";
+import { isStaff, useSession } from "../../session";
+import { RoomForm } from "./CreateRoom";
+import { BookingForm } from "../../features/BookingForm/BookingForm";
+import CustomDatePicker from "../../components/Common/DatePicker/CustomDatePicker";
 
 const roomTypeOptions: [string, string][] = [["SINGLE", "Одномісна"], ["DOUBLE", "Двомісна"], ["SUITE", "Люкс"]];
 
-export function RoomForm({ hotelId, room, onSaved }: { hotelId: string; room?: Room; onSaved: () => void }) {
-  const { toast } = useSession();
-  const editing = Boolean(room);
-  const fields = ["roomNumber", "roomType", "amount", "currency", "roomStatus", "amenities"];
-  const { errors, busy, onSubmit } = useFormSubmit(fields, async (form) => {
-    const v = formValues(form);
-    const body = {
-      roomNumber: v.roomNumber || null,
-      roomType: v.roomType,
-      pricePerNight: v.amount === "" ? null : { amount: Number(v.amount), currency: v.currency.toUpperCase() },
-      roomStatus: v.roomStatus,
-      amenities: listFromText(v.amenities ?? ""),
-    };
-    const saved = editing
-      ? await api<Room>("PUT", `/v1/api/hotels/${hotelId}/rooms/${room!.roomId}`, body)
-      : await api<Room>("POST", `/v1/api/hotels/${hotelId}/rooms`, body);
-    toast(editing ? `Кімнату ${saved.roomNumber} збережено.` : `Кімнату ${saved.roomNumber} додано.`);
-    if (!editing) form.reset();
-    onSaved();
-  });
 
-  return (
-    <form className="grid panel" aria-label={editing ? "Редагування кімнати" : "Нова кімната"} noValidate onSubmit={onSubmit}>
-      <FormAlert errors={errors} />
-      <Input label="Номер кімнати" name="roomNumber" errors={errors} defaultValue={room?.roomNumber ?? ""} required={!editing} minLength={3} maxLength={40} />
-      <Select label="Тип" name="roomType" defaultValue={room?.roomType ?? "DOUBLE"} options={roomTypeOptions} />
-      <Input label="Ціна за ніч" name="amount" type="number" min={0} step="0.01" errors={errors} defaultValue={room?.pricePerNight?.amount ?? ""} required={!editing} />
-      <Input label="Валюта" name="currency" errors={errors} defaultValue={room?.pricePerNight?.currency ?? "UAH"} required={!editing} maxLength={3} />
-      <Select label="Статус" name="roomStatus" defaultValue={room?.roomStatus ?? "ACTIVE"} options={[["ACTIVE", "Активна"], ["INACTIVE", "Неактивна"]]} />
-      <Input label="Зручності (через кому)" name="amenities" errors={errors} defaultValue={(room?.amenities ?? []).join(", ")} />
-      <div className="actions">
-        <button type="submit" disabled={busy}>
-          {editing ? "Зберегти" : "Додати кімнату"}
-        </button>
-      </div>
-    </form>
-  );
-}
 
-function BookingForm({ hotelId, room, checkIn, checkOut }: { hotelId: string; room: Room; checkIn: string; checkOut: string }) {
-  const { user, bookingApi, toast } = useSession();
-  const navigate = useNavigate();
-  const { errors, busy, onSubmit } = useFormSubmit(["checkIn", "checkOut"], async (form) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-    const v = formValues(form);
-    await api("POST", bookingApi!.collection, { hotelId, roomId: room.roomId, checkIn: v.checkIn, checkOut: v.checkOut });
-    toast(`Кімнату ${room.roomNumber} заброньовано.`);
-    navigate("/bookings");
-  });
-  return (
-    <form className="booking" aria-label={`Бронювання кімнати ${room.roomNumber}`} noValidate onSubmit={onSubmit}>
-      <FormAlert errors={errors} />
-      <DateInput label="Заїзд" name="checkIn" errors={errors} value={checkIn} required />
-      <DateInput label="Виїзд" name="checkOut" errors={errors} value={checkOut} required />
-      <button type="submit" disabled={busy}>
-        Забронювати
-      </button>
-    </form>
-  );
-}
 
 function RoomCard({ hotelId, room, checkIn, checkOut, onSaved }: { hotelId: string; room: Room; checkIn: string; checkOut: string; onSaved: () => void }) {
   const { user, bookingApi } = useSession();
@@ -166,8 +108,9 @@ export function HotelPage() {
       {!bookingApi && user ? <p className="muted">Бронювання з'явиться, щойно його ввімкнуть в API.</p> : null}
       <form className="grid panel" aria-label="Фільтр кімнат" noValidate onSubmit={onSubmit} key={params.toString()}>
         <FormAlert errors={errors} />
-        <DateInput label="Заїзд" name="checkIn" errors={errors} value={filters.checkIn} />
-        <DateInput label="Виїзд" name="checkOut" errors={errors} value={filters.checkOut} />
+        {/* <DateInput label="Заїзд" name="checkIn" errors={errors} value={filters.checkIn} /> */}
+        {/* <DateInput label="Виїзд" name="checkOut" errors={errors} value={filters.checkOut} /> */}
+        <CustomDatePicker ></CustomDatePicker>
         <Select label="Тип" name="roomType" defaultValue={filters.roomType} options={[["", "будь-який"], ...roomTypeOptions]} />
         <Select label="Сортувати за" name="sortBy" defaultValue={filters.sortBy} options={[["ROOM_NUMBER", "номером"], ["PRICE_PER_NIGHT", "ціною"]]} />
         <Select label="Порядок" name="sortOrder" defaultValue={filters.sortOrder} options={[["ASC", "зростання"], ["DESC", "спадання"]]} />
