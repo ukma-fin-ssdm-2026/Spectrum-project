@@ -18,10 +18,10 @@ import org.jooq.impl.DSL;
 @ApplicationScoped
 public class BookingRepositoryImpl {
   public Optional<InventoryIdentity> findInventory(DSLContext tx, UUID bookingId) {
-    return tx.select(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID)
+    return tx.select(BOOKINGS.HOTEL_ID, BOOKINGS.ROOM_ID, BOOKINGS.CLIENT_ID)
         .from(BOOKINGS)
         .where(BOOKINGS.ID.eq(bookingId))
-        .fetchOptional(row -> new InventoryIdentity(row.value1(), row.value2()));
+        .fetchOptional(row -> new InventoryIdentity(row.value1(), row.value2(), row.value3()));
   }
 
   public Optional<BookingRecord> findById(DSLContext tx, UUID bookingId) {
@@ -166,5 +166,5 @@ public class BookingRepositoryImpl {
     return value == null ? null : timestamp(value);
   }
 
-  public record InventoryIdentity(UUID hotelId, UUID roomId) {}
+  public record InventoryIdentity(UUID hotelId, UUID roomId, UUID clientId) {}
 }

@@ -2,6 +2,7 @@
 package edu.ukma.ssdm.teamspectrum.logic.booking;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /** Pure lifecycle and visibility rules shared by persisted and effective booking views. */
 public final class BookingPolicy {
@@ -17,7 +18,11 @@ public final class BookingPolicy {
   }
 
   public static boolean visibleTo(BookingRecord booking, BookingActor actor) {
-    return actor.worker() || booking.clientId().equals(actor.userId());
+    return visibleTo(booking.clientId(), actor);
+  }
+
+  static boolean visibleTo(UUID clientId, BookingActor actor) {
+    return actor.worker() || clientId.equals(actor.userId());
   }
 
   public static boolean expired(BookingRecord booking, Instant now) {

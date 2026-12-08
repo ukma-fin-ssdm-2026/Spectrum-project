@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.jooq.DSLContext;
 
 @ApplicationScoped
@@ -86,6 +87,7 @@ public class BookingServiceImpl implements BookingService {
             changeInTransaction(
                 tx,
                 bookingId,
+                clientId -> true,
                 (booking, now) ->
                     switch (BookingPolicy.approval(booking)) {
                       case UNCHANGED -> new BookingMutationResult.Success(booking);
@@ -102,6 +104,7 @@ public class BookingServiceImpl implements BookingService {
             changeInTransaction(
                 tx,
                 bookingId,
+                clientId -> BookingPolicy.visibleTo(clientId, actor),
                 (booking, now) ->
                     switch (BookingPolicy.cancellation(booking, actor, now)) {
                       case FORBIDDEN -> new BookingMutationResult.Forbidden();
@@ -115,10 +118,13 @@ public class BookingServiceImpl implements BookingService {
   }
 
   private BookingMutationResult changeInTransaction(
-      DSLContext tx, UUID bookingId, Change operation) {
+      DSLContext tx, UUID bookingId, Predicate<UUID> mayActOnClientBooking, Change operation) {
     var identity = repository.findInventory(tx, bookingId);
     if (identity.isEmpty()) return new BookingMutationResult.NotFound();
     var ids = identity.orElseThrow();
+    if (!mayActOnClientBooking.test(ids.clientId())) {
+      return new BookingMutationResult.Forbidden();
+    }
     var inventory = lockInventory(tx, ids.hotelId(), ids.roomId());
     if (inventory.isEmpty()) return new BookingMutationResult.NotFound();
     Instant now = inventory.orElseThrow().now();

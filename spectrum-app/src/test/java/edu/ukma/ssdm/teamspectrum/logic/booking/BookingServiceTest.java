@@ -239,12 +239,23 @@ class BookingServiceTest {
     assertInstanceOf(
         BookingLookupResult.Forbidden.class,
         bookings.findById(row.id(), new BookingActor(UUID.randomUUID(), false)));
+    var revision =
+        dsl.select(ROOMS.BOOKING_REVISION)
+            .from(ROOMS)
+            .where(ROOMS.ID.eq(roomId))
+            .fetchSingle(ROOMS.BOOKING_REVISION);
     assertInstanceOf(
         BookingMutationResult.Forbidden.class,
         bookings.cancel(
             row.id(),
             new BookingActor(UUID.randomUUID(), false),
             new CancelBookingCommand("stranger")));
+    assertEquals(
+        revision,
+        dsl.select(ROOMS.BOOKING_REVISION)
+            .from(ROOMS)
+            .where(ROOMS.ID.eq(roomId))
+            .fetchSingle(ROOMS.BOOKING_REVISION));
     time.set(NOW.plusSeconds(20));
     var cancelled =
         success(bookings.cancel(row.id(), actor(), new CancelBookingCommand("changed plans")));
