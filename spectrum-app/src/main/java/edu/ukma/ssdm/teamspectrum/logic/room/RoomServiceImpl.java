@@ -14,7 +14,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -67,55 +66,21 @@ public class RoomServiceImpl implements RoomService {
         currencies.add(currency);
       }
     }
-    if (!(exchangeRates.ratesFor(currencies) instanceof CurrencyFetchSuccess(var initialRates))) {
-      return mutateRoom(hotelId, operation);
-    }
-    var rates = new HashMap<>(initialRates);
-    while (true) {
-      try {
-        return mutateRoom(
-            hotelId,
-            tx -> {
-              var missing = new HashSet<>(hotels.foreignRoomCurrencies(tx, hotelId));
-              missing.removeAll(rates.keySet());
-              if (!missing.isEmpty()) {
-                throw new MissingCatalogRates(missing);
-              }
-              var result = operation.apply(tx);
-              if (result instanceof RoomMutationResult.Success) {
-                hotels.recalculateStartingPrice(tx, hotelId, rates);
-              }
-              return result;
-            });
-      } catch (MissingCatalogRates missing) {
-        // A concurrent room write introduced a currency. Fetch it after releasing the hotel lock.
-        if (!(exchangeRates.ratesFor(missing.currencies)
-            instanceof CurrencyFetchSuccess(var additionalRates))) {
-          return mutateRoom(hotelId, operation);
-        }
-        rates.putAll(additionalRates);
-      }
-    }
-  }
-
-  private RoomMutationResult mutateRoom(
-      UUID hotelId, Function<DSLContext, RoomMutationResult> operation) {
+    var fetchResult = exchangeRates.ratesFor(currencies);
     return transactions.execute(
         tx -> {
           if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
             return new RoomMutationResult.NotFound();
           }
-          return operation.apply(tx);
+          var result = operation.apply(tx);
+          if (result instanceof RoomMutationResult.Success
+              && fetchResult instanceof CurrencyFetchSuccess(var rates)
+              && rates.keySet().containsAll(hotels.foreignRoomCurrencies(tx, hotelId))) {
+            hotels.recalculateStartingPrice(tx, hotelId, rates);
+          }
+          return result;
         },
         RoomMutationResult.TemporarilyUnavailable::new);
-  }
-
-  private static final class MissingCatalogRates extends RuntimeException {
-    private final Set<String> currencies;
-
-    private MissingCatalogRates(Set<String> currencies) {
-      this.currencies = Set.copyOf(currencies);
-    }
   }
 
   @Override

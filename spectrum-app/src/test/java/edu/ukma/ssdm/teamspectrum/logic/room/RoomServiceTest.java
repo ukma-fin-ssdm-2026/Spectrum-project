@@ -11,12 +11,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
 import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
-import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchFail;
 import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFetchSuccess;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import java.math.BigDecimal;
@@ -71,7 +71,7 @@ class RoomServiceTest {
   }
 
   @Test
-  void createFetchesHotelAndRequestedCurrenciesBeforeWritingEvenIfCurrenciesChange() {
+  void createFetchesHotelAndRequestedCurrenciesOnceBeforeWriting() {
     var price = Money.of(100, "CAD");
     var request =
         new CreateRoomCommand(ROOM_ID, "101", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
@@ -80,14 +80,11 @@ class RoomServiceTest {
             ROOM_ID, HOTEL_ID, "101", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
     var euroRate = new BigDecimal("1.25");
     var canadianDollarRate = new BigDecimal("0.75");
-    var poundRate = new BigDecimal("1.30");
     when(hotels.foreignRoomCurrencies(tx, HOTEL_ID))
         .thenReturn(Set.of("EUR"))
-        .thenReturn(Set.of("EUR", "GBP"));
+        .thenReturn(Set.of("EUR", "CAD"));
     when(exchangeRates.ratesFor(Set.of("EUR", "CAD")))
         .thenReturn(new CurrencyFetchSuccess(Map.of("EUR", euroRate, "CAD", canadianDollarRate)));
-    when(exchangeRates.ratesFor(Set.of("GBP")))
-        .thenReturn(new CurrencyFetchSuccess(Map.of("GBP", poundRate)));
     when(hotels.lockHotelForRoomMutation(tx, HOTEL_ID)).thenReturn(true);
     when(repository.insert(tx, HOTEL_ID, request)).thenReturn(Optional.of(room));
 
@@ -97,20 +94,16 @@ class RoomServiceTest {
     order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
     order.verify(exchangeRates).ratesFor(Set.of("EUR", "CAD"));
     order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
-    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
-    order.verify(exchangeRates).ratesFor(Set.of("GBP"));
-    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
-    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
     order.verify(repository).insert(tx, HOTEL_ID, request);
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
     order
         .verify(hotels)
-        .recalculateStartingPrice(
-            tx, HOTEL_ID, Map.of("EUR", euroRate, "CAD", canadianDollarRate, "GBP", poundRate));
-    verify(repository).insert(tx, HOTEL_ID, request);
+        .recalculateStartingPrice(tx, HOTEL_ID, Map.of("EUR", euroRate, "CAD", canadianDollarRate));
+    verifyNoMoreInteractions(exchangeRates);
   }
 
   @Test
-  void updatesRoomWithoutRecalculatingHotelPriceWhenConcurrentCurrencyIsUnavailable() {
+  void updatesRoomWithoutRefetchingRatesWhenConcurrentWriteIntroducesCurrency() {
     var request = new UpdateRoomCommand("102", null, null, null, null);
     var price = Money.of(100, "USD");
     var existing =
@@ -121,7 +114,6 @@ class RoomServiceTest {
             ROOM_ID, HOTEL_ID, "102", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
     when(hotels.foreignRoomCurrencies(tx, HOTEL_ID)).thenReturn(Set.of()).thenReturn(Set.of("GBP"));
     when(hotels.lockHotelForRoomMutation(tx, HOTEL_ID)).thenReturn(true);
-    when(exchangeRates.ratesFor(Set.of("GBP"))).thenReturn(new CurrencyFetchFail());
     when(repository.lockAndAdvanceBookingRevision(tx, HOTEL_ID, ROOM_ID))
         .thenReturn(Optional.of(existing));
     when(repository.update(tx, updated)).thenReturn(updated);
@@ -130,10 +122,12 @@ class RoomServiceTest {
         new RoomMutationResult.Success(updated), service.update(HOTEL_ID, ROOM_ID, request));
 
     var order = inOrder(hotels, exchangeRates, repository);
-    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
-    order.verify(exchangeRates).ratesFor(Set.of("GBP"));
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
+    order.verify(exchangeRates).ratesFor(Set.of());
     order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
     order.verify(repository).update(tx, updated);
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
+    verifyNoMoreInteractions(exchangeRates);
     verify(hotels, never()).recalculateStartingPrice(any(), any(), any());
   }
 
