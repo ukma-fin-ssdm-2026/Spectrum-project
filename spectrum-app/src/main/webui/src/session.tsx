@@ -73,4 +73,5 @@ export function useSession(): SessionState {
 }
 
 export const isStaff = (user: Session | null) => user?.role === "WORKER" || user?.role === "ADMIN";
+export const isWorker = (user: Session | null) => user?.role === "WORKER";
 export const isAdmin = (user: Session | null) => user?.role === "ADMIN";
