@@ -4,9 +4,10 @@ import { api, errorText, queryString, type Hotel, type Page } from "../api";
 import { FormAlert, Input, Select, formValues, useFormSubmit } from "../components/Form";
 import { CustomDatePicker } from "../components/Common/DatePicker/CustomDatePicker";
 import { Chips, Pager } from "../components/Layout";
-import { addressLine, hotelPrice, listFromText, money } from "../format";
+import { addressLine, hotelPrice, money } from "../format";
 import { convert, currencies, isCurrency, loadRates, type Currency, type Rates } from "../rates";
 import { useSession } from "../session";
+import { AmenitiesPicker } from "./HotelPage/AmenitiesPicker";
 
 const pageSize = 12;
 
@@ -77,7 +78,8 @@ export function HotelsPage() {
 
   const { errors, onSubmit } = useFormSubmit([], async (form) => {
     const v = formValues(form);
-    navigate("/?" + queryString({ ...v, currency: v.currency === "UAH" ? "" : v.currency, amenity: listFromText(v.amenity ?? ""), page: 0 }));
+    const selectedAmenities = new FormData(form).getAll("amenities").map(String);
+    navigate("/?" + queryString({ ...v, currency: v.currency === "UAH" ? "" : v.currency, amenity: selectedAmenities, page: 0 }));
   });
 
   useEffect(() => {
@@ -155,9 +157,7 @@ export function HotelsPage() {
             <Input label="Від" name="minRating" type="number" min={0} max={5} step="0.1" errors={errors} defaultValue={minRating ?? ""} />
             <Input label="До" name="maxRating" type="number" min={0} max={5} step="0.1" errors={errors} defaultValue={maxRating ?? ""} />
           </FilterGroup>
-          <FilterGroup title="Зручності" active={amenities.length > 0} summary={amenities.join(", ")}>
-            <Input label="Зручності (через кому)" name="amenity" errors={errors} defaultValue={amenities.join(", ")} placeholder="Wi-Fi, Pool" />
-          </FilterGroup>
+            <AmenitiesPicker selected={amenities} />
         </div>
 
         <div className="actions">
