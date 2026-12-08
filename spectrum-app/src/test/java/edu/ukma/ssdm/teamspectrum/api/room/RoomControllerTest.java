@@ -6,16 +6,21 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.api.ControllerTestProfile;
 import edu.ukma.ssdm.teamspectrum.api.auth.AuthController;
+import edu.ukma.ssdm.teamspectrum.api.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.api.common.page.PaginationParams;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
 import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.auth.TokenFactory;
 import edu.ukma.ssdm.teamspectrum.logic.auth.TokenFactoryImpl;
 import edu.ukma.ssdm.teamspectrum.logic.auth.User;
+import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import edu.ukma.ssdm.teamspectrum.logic.room.CreateRoomCommand;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomMutationResult;
 import edu.ukma.ssdm.teamspectrum.logic.room.RoomPage;
@@ -29,20 +34,28 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 @TestProfile(ControllerTestProfile.class)
+@Tag("integration")
 class RoomControllerTest {
   private static final String JWT_SECRET = "test-secret-for-controller-tests";
 
   @InjectMock RoomService roomService;
   @InjectMock RoomFactory roomFactory;
   @InjectMock RoomSearchCriteriaFactory searchCriteriaFactory;
+  TokenFactory tokenFactory =
+      new TokenFactoryImpl(
+          new JwtConfig(JWT_SECRET, "spectrum-app", new PositiveDuration(Duration.ofMinutes(15))));
 
   private static final UUID HOTEL_ID = UUID.randomUUID();
   private static final UUID ROOM_ID = UUID.randomUUID();
@@ -280,8 +293,8 @@ class RoomControllerTest {
             null,
             null,
             Set.of(),
-            RoomSortBy.PricePerNight,
-            edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.Asc,
+            RoomSortBy.PRICE_PER_NIGHT,
+            edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC,
             pagination.page(),
             pagination.limit());
     when(searchCriteriaFactory.create(getRoomsParams, pagination)).thenReturn(searchCriteria);
@@ -317,6 +330,52 @@ class RoomControllerTest {
         .body("fields", not(empty()));
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy.Values.RoomNumber,
+        edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy.Values.PricePerNight
+      })
+  void getRoomsAcceptsRoomSortByValues(String value) {
+    stubSuccessfulRoomSearch();
+
+    given().queryParam("sortBy", value).get(BASE_PATH).then().statusCode(200);
+
+    final edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy expectedSortBy =
+        value.equals(edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy.Values.RoomNumber)
+            ? edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy.RoomNumber
+            : edu.ukma.ssdm.teamspectrum.api.room.RoomSortBy.PricePerNight;
+    verify(searchCriteriaFactory)
+        .create(
+            argThat((GetRoomsParams params) -> params.sortBy() == expectedSortBy),
+            any(PaginationParams.class));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {SortOrder.Values.Asc, SortOrder.Values.Desc})
+  void getRoomsAcceptsSortOrderValues(String value) {
+    stubSuccessfulRoomSearch();
+
+    given().queryParam("sortOrder", value).get(BASE_PATH).then().statusCode(200);
+
+    final SortOrder expectedSortOrder =
+        value.equals(SortOrder.Values.Asc) ? SortOrder.Asc : SortOrder.Desc;
+    verify(searchCriteriaFactory)
+        .create(
+            argThat((GetRoomsParams params) -> params.sortOrder() == expectedSortOrder),
+            any(PaginationParams.class));
+  }
+
+  @Test
+  void getRoomsReturnsBadRequestForInvalidRoomSortBy() {
+    given().queryParam("sortBy", "UNKNOWN").get(BASE_PATH).then().statusCode(400);
+  }
+
+  @Test
+  void getRoomsReturnsBadRequestForInvalidSortOrder() {
+    given().queryParam("sortOrder", "UNKNOWN").get(BASE_PATH).then().statusCode(400);
+  }
+
   @Test
   void getRoomReturnsOk() {
     when(roomService.findById(HOTEL_ID, ROOM_ID)).thenReturn(Optional.of(ROOM_RECORD));
@@ -341,8 +400,30 @@ class RoomControllerTest {
     given().get(BASE_PATH + "/" + ROOM_ID).then().statusCode(404).body(equalTo(""));
   }
 
-  private static String token(Role role) {
+  private void stubSuccessfulRoomSearch() {
+    final PaginationParams pagination = new PaginationParams(0, 10);
+    final RoomSearchCriteria searchCriteria =
+        new RoomSearchCriteria(
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            Set.of(),
+            RoomSortBy.PRICE_PER_NIGHT,
+            edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC,
+            pagination.page(),
+            pagination.limit());
+    when(searchCriteriaFactory.create(any(GetRoomsParams.class), any(PaginationParams.class)))
+        .thenReturn(searchCriteria);
+    when(roomService.findPage(HOTEL_ID, searchCriteria))
+        .thenReturn(new RoomPage(List.of(ROOM_RECORD), 1));
+    when(roomFactory.toApi(ROOM_RECORD)).thenReturn(API_ROOM);
+  }
+
+  private String token(Role role) {
     var user = new User(UUID.randomUUID(), "person@example.com", "hash", role);
-    return new TokenFactoryImpl(JWT_SECRET).create(user).value();
+    return tokenFactory.create(user).value();
   }
 }

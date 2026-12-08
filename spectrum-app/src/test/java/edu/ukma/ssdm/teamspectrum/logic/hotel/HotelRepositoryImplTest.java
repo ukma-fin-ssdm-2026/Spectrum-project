@@ -5,8 +5,7 @@ import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.repository.RepositoryTestProfile;
@@ -28,12 +27,14 @@ import org.javamoney.moneta.Money;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @QuarkusTest
 @TestProfile(RepositoryTestProfile.class)
+@Tag("integration")
 class HotelRepositoryImplTest {
   @Inject HotelRepository repository;
   @Inject RoomRepository roomRepository;
@@ -63,6 +64,18 @@ class HotelRepositoryImplTest {
 
     assertEquals(
         Optional.of(withAmenities(hotel, Set.of("wifi", "pool"))), repository.findById(hotel.id()));
+  }
+
+  @Test
+  void addExistingReturnsFalse() {
+    HotelRecord hotel =
+        hotel("Spectrum Hotel", "Kyiv", "Podil", 120, 4.7, Set.of("hotel-only amenity"));
+
+    var actualCreated = repository.add(hotel);
+    var actualAlreadyExists = repository.add(hotel);
+
+    assertTrue(actualCreated);
+    assertFalse(actualAlreadyExists);
   }
 
   @Test
@@ -137,8 +150,8 @@ class HotelRepositoryImplTest {
             Set.of(),
             0,
             10,
-            HotelSortBy.PricePerNight,
-            SortOrder.Asc);
+            HotelSortBy.PRICE_PER_NIGHT,
+            SortOrder.ASC);
 
     assertEquals(List.of(second), repository.search(criteria, 1, 1));
   }
@@ -155,14 +168,14 @@ class HotelRepositoryImplTest {
 
     Comparator<HotelRecord> comparator =
         switch (sortBy) {
-          case Rating -> Comparator.comparingDouble(HotelRecord::rating);
-          case PricePerNight -> Comparator.comparing(HotelRecord::pricePerNight);
+          case RATING -> Comparator.comparingDouble(HotelRecord::rating);
+          case PRICE_PER_NIGHT -> Comparator.comparing(HotelRecord::pricePerNight);
         };
 
     comparator =
         switch (order) {
-          case Desc -> comparator.reversed();
-          case Asc -> comparator;
+          case DESC -> comparator.reversed();
+          case ASC -> comparator;
         };
 
     List<String> expected = Stream.of(low, high).sorted(comparator).map(HotelRecord::name).toList();
@@ -177,10 +190,10 @@ class HotelRepositoryImplTest {
 
   private static Stream<org.junit.jupiter.params.provider.Arguments> sortingCases() {
     return Stream.of(
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PricePerNight, SortOrder.Asc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PricePerNight, SortOrder.Desc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.Rating, SortOrder.Asc),
-        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.Rating, SortOrder.Desc));
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PRICE_PER_NIGHT, SortOrder.ASC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.PRICE_PER_NIGHT, SortOrder.DESC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.RATING, SortOrder.ASC),
+        org.junit.jupiter.params.provider.Arguments.of(HotelSortBy.RATING, SortOrder.DESC));
   }
 
   @Test

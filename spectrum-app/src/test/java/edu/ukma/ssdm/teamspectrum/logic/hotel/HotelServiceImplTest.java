@@ -9,9 +9,11 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+@Tag("unit")
 class HotelServiceImplTest {
   private HotelRepository repository;
   private HotelServiceImpl service;
@@ -41,11 +43,23 @@ class HotelServiceImplTest {
   void saveAddsAndReturnsSuccessWhenNameIsAvailable() {
     var hotel = mkHotel("Spectrum Hotel");
     when(repository.findByName(hotel.name())).thenReturn(java.util.Optional.empty());
+    when(repository.add(hotel)).thenReturn(true);
 
     var result = service.save(hotel);
 
     assertEquals(new HotelMutationResult.Success(hotel), result);
     verify(repository).add(hotel);
+  }
+
+  // A concurrent request with the same name can insert between the lookup and the insert; the
+  // insert then does nothing, and the client must not be told that the hotel was created.
+  @Test
+  void saveReturnsNameConflictWhenTheInsertDoesNothing() {
+    var hotel = mkHotel("Spectrum Hotel");
+    when(repository.findByName(hotel.name())).thenReturn(java.util.Optional.empty());
+    when(repository.add(hotel)).thenReturn(false);
+
+    assertEquals(new HotelMutationResult.NameConflict(), service.save(hotel));
   }
 
   @Test

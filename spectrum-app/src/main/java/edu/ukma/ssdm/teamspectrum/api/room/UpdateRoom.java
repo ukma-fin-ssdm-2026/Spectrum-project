@@ -11,7 +11,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @Schema(name = "UpdateRoom", description = "Optional room fields to update")
 public record UpdateRoom(
     @Size(min = CreateRoom.roomNumberMinSize, max = CreateRoom.roomNumberMaxSize)
-        @Pattern(regexp = "(?s).*\\S.*", message = "must contain a non-whitespace character")
+        @Pattern(regexp = "(?s).*\\S.*", message = "{spectrum.text.notWhitespace}")
         @Schema(examples = {CreateRoom.roomNumberExample})
         String roomNumber,
     @Schema(

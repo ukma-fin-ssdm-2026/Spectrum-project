@@ -8,32 +8,45 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import edu.ukma.ssdm.teamspectrum.api.ControllerTestProfile;
 import edu.ukma.ssdm.teamspectrum.api.auth.AuthController;
+import edu.ukma.ssdm.teamspectrum.config.AppConfig.JwtConfig;
 import edu.ukma.ssdm.teamspectrum.logic.auth.Role;
+import edu.ukma.ssdm.teamspectrum.logic.auth.TokenFactory;
 import edu.ukma.ssdm.teamspectrum.logic.auth.TokenFactoryImpl;
 import edu.ukma.ssdm.teamspectrum.logic.auth.User;
+import edu.ukma.ssdm.teamspectrum.logic.common.PositiveDuration;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelAddress;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelMutationResult;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRecord;
+import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelSearchPage;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 @TestProfile(HotelControllerTest.HotelTestProfile.class)
+@Tag("integration")
 class HotelControllerTest {
   @InjectMock HotelService hotelService;
 
   static final String jwtSecret = "test-secret-for-hotel-controller-0123456789";
+  TokenFactory tokenFactory =
+      new TokenFactoryImpl(
+          new JwtConfig(jwtSecret, "spectrum-app", new PositiveDuration(Duration.ofMinutes(15))));
   final String hotelsPath = "/v1/api/hotels";
   final String createBody =
       """
@@ -41,17 +54,20 @@ class HotelControllerTest {
        "address":{"city":"Kyiv","district":"Podil","street":"Skovorody","buildingNumber":34}}
       """;
 
-  public static class HotelTestProfile implements QuarkusTestProfile {
+  public static class HotelTestProfile extends ControllerTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
-      return Map.of(
-          "DB_URL", "jdbc:postgresql://127.0.0.1:1/hotel_controller_test",
-          "DB_USERNAME", "test",
-          "DB_PASSWORD", "test",
-          "JWT_SECRET", jwtSecret,
-          "quarkus.flyway.migrate-at-start", "false",
-          "quarkus.datasource.jdbc.initial-size", "0",
-          "quarkus.datasource.jdbc.min-size", "0");
+      var overrides = new java.util.HashMap<>(super.getConfigOverrides());
+      overrides.putAll(
+          Map.of(
+              "DB_URL", "jdbc:postgresql://127.0.0.1:1/hotel_controller_test",
+              "DB_USERNAME", "test",
+              "DB_PASSWORD", "test",
+              "JWT_SECRET", jwtSecret,
+              "quarkus.flyway.migrate-at-start", "false",
+              "quarkus.datasource.jdbc.initial-size", "0",
+              "quarkus.datasource.jdbc.min-size", "0"));
+      return overrides;
     }
   }
 
@@ -141,10 +157,33 @@ class HotelControllerTest {
         .statusCode(409);
   }
 
+  // The values documented in the OpenAPI spec (RATING, PRICE_PER_NIGHT) must be accepted
+  @ParameterizedTest
+  @ValueSource(strings = {"RATING", "PRICE_PER_NIGHT"})
+  void getHotelsAcceptsDocumentedSortValues(String sortBy) {
+    when(hotelService.search(any())).thenReturn(new HotelSearchPage(List.of(), 0));
+
+    given()
+        .queryParam("sortBy", sortBy)
+        .queryParam("sortOrder", "ASC")
+        .when()
+        .get(hotelsPath)
+        .then()
+        .statusCode(200)
+        .body("totalItems", equalTo(0));
+  }
+
+  @Test
+  void getHotelsRejectsUnknownSortValueWithBadRequest() {
+    given().queryParam("sortBy", "NAME").when().get(hotelsPath).then().statusCode(400);
+
+    verify(hotelService, never()).search(any());
+  }
+
   // Issued by the same factory as login, so the test also checks that login tokens are accepted
-  private static String token(Role role) {
+  private String token(Role role) {
     var user = new User(UUID.randomUUID(), "staff@example.com", "hash", role);
-    return new TokenFactoryImpl(jwtSecret).create(user).value();
+    return tokenFactory.create(user).value();
   }
 
   private static HotelRecord hotel(String name) {

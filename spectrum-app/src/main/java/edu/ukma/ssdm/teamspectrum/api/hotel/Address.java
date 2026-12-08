@@ -5,15 +5,15 @@ import jakarta.validation.constraints.*;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 public record Address(
-    @NotBlank(message = "City can't be empty")
+    @NotBlank(message = "{spectrum.address.city.required}")
         @Size(min = cityMinSize, max = cityMaxSize)
         @Schema(examples = {cityExample})
         String city,
-    @NotBlank(message = "District can't be empty")
+    @NotBlank(message = "{spectrum.address.district.required}")
         @Size(min = districtMinSize, max = districtMaxSize)
         @Schema(examples = {districtExample})
         String district,
-    @NotBlank(message = "Street can't be empty")
+    @NotBlank(message = "{spectrum.address.street.required}")
         @Size(min = streetMinSize, max = streetMaxSize)
         @Schema(examples = {streetExample})
         String street,
