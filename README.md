@@ -115,6 +115,12 @@ invitation, hotel and room creation, validation errors).
 - [Reliability report](docs/reliability/reliability-report.md)
 - [Scavenger hunt](docs/reliability/scavenger-hunt.md)
 
+### CI/CD metrics:
+
+- [DORA summary](docs/ci-cd/dora-summary.md)
+- [Raw run data](docs/ci-cd/metrics-raw.md)
+- [Evidence](docs/ci-cd/evidence/)
+
 
 ### How to run locally:
 
