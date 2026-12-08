@@ -22,7 +22,10 @@ class HotelServiceImplTest {
   @BeforeEach
   void setUp() {
     repository = Mockito.mock(HotelRepository.class);
-    service = new HotelServiceImpl(repository);
+    service =
+        new HotelServiceImpl(
+            repository,
+            Mockito.mock(edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.class));
   }
 
   @Test

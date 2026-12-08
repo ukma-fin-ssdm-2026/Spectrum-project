@@ -1,21 +1,28 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.room;
 
+import static edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates.CURRENCY;
 import static java.util.Objects.requireNonNullElse;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import org.javamoney.moneta.Money;
 import org.jooq.DSLContext;
 import org.jooq.exception.DataAccessException;
 
@@ -25,6 +32,7 @@ public class RoomServiceImpl implements RoomService {
   private final HotelRepositoryImpl hotels;
   private final RetryingTransactions transactions;
   private final Clock clock;
+  private final CatalogExchangeRates exchangeRates;
 
   @Inject
   @SuppressFBWarnings(
@@ -34,25 +42,74 @@ public class RoomServiceImpl implements RoomService {
       RoomRepository repository,
       HotelRepositoryImpl hotels,
       @Identifier("roomTransactions") RetryingTransactions transactions,
-      Clock clock) {
+      Clock clock,
+      CatalogExchangeRates exchangeRates) {
     this.repository = repository;
     this.hotels = hotels;
     this.transactions = transactions;
     this.clock = clock;
+    this.exchangeRates = exchangeRates;
+  }
+
+  private RoomMutationResult withCatalogRates(
+      UUID hotelId, Money requestedPrice, Function<DSLContext, RoomMutationResult> operation) {
+    Optional<Set<String>> existingCurrencies =
+        transactions.execute(
+            tx -> Optional.of(hotels.foreignRoomCurrencies(tx, hotelId)), Optional::empty);
+    if (existingCurrencies.isEmpty()) {
+      return new RoomMutationResult.TemporarilyUnavailable();
+    }
+
+    var currencies = new HashSet<>(existingCurrencies.orElseThrow());
+    if (requestedPrice != null) {
+      var currency = requestedPrice.getCurrency().getCurrencyCode();
+      if (!CURRENCY.equals(currency)) {
+        currencies.add(currency);
+      }
+    }
+    Map<String, BigDecimal> rates = new HashMap<>(exchangeRates.ratesFor(currencies));
+    while (true) {
+      try {
+        return transactions.execute(
+            tx -> {
+              if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
+                return new RoomMutationResult.NotFound();
+              }
+              var missing = new HashSet<>(hotels.foreignRoomCurrencies(tx, hotelId));
+              missing.removeAll(rates.keySet());
+              if (!missing.isEmpty()) {
+                throw new MissingCatalogRates(missing);
+              }
+              var result = operation.apply(tx);
+              if (result instanceof RoomMutationResult.Success) {
+                hotels.recalculateStartingPrice(tx, hotelId, rates);
+              }
+              return result;
+            },
+            RoomMutationResult.TemporarilyUnavailable::new);
+      } catch (MissingCatalogRates missing) {
+        // A concurrent room write introduced a currency. Fetch it after releasing the hotel lock.
+        rates.putAll(exchangeRates.ratesFor(missing.currencies));
+      }
+    }
+  }
+
+  private static final class MissingCatalogRates extends RuntimeException {
+    private final Set<String> currencies;
+
+    private MissingCatalogRates(Set<String> currencies) {
+      this.currencies = Set.copyOf(currencies);
+    }
   }
 
   @Override
   public RoomMutationResult create(UUID hotelId, CreateRoomCommand request) {
-    return transactions.execute(
-        tx -> createInTransaction(tx, hotelId, request),
-        RoomMutationResult.TemporarilyUnavailable::new);
+    return withCatalogRates(
+        hotelId, request.pricePerNight(), tx -> createInTransaction(tx, hotelId, request));
   }
 
   private RoomMutationResult createInTransaction(
       DSLContext tx, UUID hotelId, CreateRoomCommand request) {
-    if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
-      return new RoomMutationResult.NotFound();
-    }
     var inserted = repository.insert(tx, hotelId, request);
     if (inserted.isEmpty()) {
       return new RoomMutationResult.RoomNumberConflict();
@@ -66,9 +123,10 @@ public class RoomServiceImpl implements RoomService {
   @Override
   public RoomMutationResult update(UUID hotelId, UUID roomId, UpdateRoomCommand request) {
     try {
-      return transactions.execute(
-          tx -> updateInTransaction(tx, hotelId, roomId, request),
-          RoomMutationResult.TemporarilyUnavailable::new);
+      return withCatalogRates(
+          hotelId,
+          request.pricePerNight(),
+          tx -> updateInTransaction(tx, hotelId, roomId, request));
     } catch (DataAccessException failure) {
       if ("23505".equals(failure.sqlState())) {
         return new RoomMutationResult.RoomNumberConflict();
@@ -79,9 +137,6 @@ public class RoomServiceImpl implements RoomService {
 
   private RoomMutationResult updateInTransaction(
       DSLContext tx, UUID hotelId, UUID roomId, UpdateRoomCommand request) {
-    if (!hotels.lockHotelForRoomMutation(tx, hotelId)) {
-      return new RoomMutationResult.NotFound();
-    }
     var existing = repository.lockAndAdvanceBookingRevision(tx, hotelId, roomId);
     if (existing.isEmpty()) {
       return new RoomMutationResult.NotFound();

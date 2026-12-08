@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -13,12 +14,14 @@ import static org.mockito.Mockito.when;
 
 import edu.ukma.ssdm.teamspectrum.logic.common.SortOrder;
 import edu.ukma.ssdm.teamspectrum.logic.common.db.RetryingTransactions;
+import edu.ukma.ssdm.teamspectrum.logic.currency.CatalogExchangeRates;
 import edu.ukma.ssdm.teamspectrum.logic.hotel.HotelRepositoryImpl;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -38,9 +41,11 @@ class RoomServiceTest {
   private final RoomRepository repository = mock(RoomRepository.class);
   private final HotelRepositoryImpl hotels = mock(HotelRepositoryImpl.class);
   private final RetryingTransactions transactions = mock(RetryingTransactions.class);
+  private final CatalogExchangeRates exchangeRates = mock(CatalogExchangeRates.class);
   private final DSLContext tx = mock(DSLContext.class);
   private final RoomService service =
-      new RoomServiceImpl(repository, hotels, transactions, Clock.fixed(NOW, ZoneOffset.UTC));
+      new RoomServiceImpl(
+          repository, hotels, transactions, Clock.fixed(NOW, ZoneOffset.UTC), exchangeRates);
 
   @BeforeEach
   void runTransactionsInline() {
@@ -58,6 +63,44 @@ class RoomServiceTest {
 
     assertInstanceOf(
         RoomMutationResult.RoomNumberConflict.class, service.create(HOTEL_ID, request));
+    verify(repository).insert(tx, HOTEL_ID, request);
+  }
+
+  @Test
+  void createFetchesHotelAndRequestedCurrenciesBeforeWritingEvenIfCurrenciesChange() {
+    var price = Money.of(100, "CAD");
+    var request =
+        new CreateRoomCommand(ROOM_ID, "101", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
+    var room =
+        new RoomRecord(
+            ROOM_ID, HOTEL_ID, "101", RoomType.SINGLE, price, RoomStatus.ACTIVE, Set.of());
+    var euroRate = new BigDecimal("1.25");
+    var canadianDollarRate = new BigDecimal("0.75");
+    var poundRate = new BigDecimal("1.30");
+    when(hotels.foreignRoomCurrencies(tx, HOTEL_ID))
+        .thenReturn(Set.of("EUR"))
+        .thenReturn(Set.of("EUR", "GBP"));
+    when(exchangeRates.ratesFor(Set.of("EUR", "CAD")))
+        .thenReturn(Map.of("EUR", euroRate, "CAD", canadianDollarRate));
+    when(exchangeRates.ratesFor(Set.of("GBP"))).thenReturn(Map.of("GBP", poundRate));
+    when(hotels.lockHotelForRoomMutation(tx, HOTEL_ID)).thenReturn(true);
+    when(repository.insert(tx, HOTEL_ID, request)).thenReturn(Optional.of(room));
+
+    assertEquals(new RoomMutationResult.Success(room), service.create(HOTEL_ID, request));
+
+    var order = inOrder(hotels, exchangeRates, repository);
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
+    order.verify(exchangeRates).ratesFor(Set.of("EUR", "CAD"));
+    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
+    order.verify(exchangeRates).ratesFor(Set.of("GBP"));
+    order.verify(hotels).lockHotelForRoomMutation(tx, HOTEL_ID);
+    order.verify(hotels).foreignRoomCurrencies(tx, HOTEL_ID);
+    order.verify(repository).insert(tx, HOTEL_ID, request);
+    order
+        .verify(hotels)
+        .recalculateStartingPrice(
+            tx, HOTEL_ID, Map.of("EUR", euroRate, "CAD", canadianDollarRate, "GBP", poundRate));
     verify(repository).insert(tx, HOTEL_ID, request);
   }
 

@@ -1,7 +1,7 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.reliability;
 
-import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Rooms.ROOMS;
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Users.USERS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -78,11 +78,11 @@ class DatabaseRetryTest {
   @Test
   void retriesPostgresStatementTimeoutsInHotelRepository() {
     var failure = new DataAccessException("query", new SQLException("statement timeout", "57014"));
-    when(dsl.selectDistinct(ROOMS.CURRENCY)).thenThrow(failure);
+    when(dsl.selectFrom(HOTELS)).thenThrow(failure);
 
     assertSame(
         failure, assertThrows(DataAccessException.class, () -> hotels.findById(UUID.randomUUID())));
-    verify(dsl, times(3)).selectDistinct(ROOMS.CURRENCY);
+    verify(dsl, times(3)).selectFrom(HOTELS);
   }
 
   @Test
