@@ -110,7 +110,7 @@ export function HotelPage() {
         <FormAlert errors={errors} />
         {/* <DateInput label="Заїзд" name="checkIn" errors={errors} value={filters.checkIn} /> */}
         {/* <DateInput label="Виїзд" name="checkOut" errors={errors} value={filters.checkOut} /> */}
-        <CustomDatePicker ></CustomDatePicker>
+        <CustomDatePicker checkIn={filters.checkIn} checkOut={filters.checkOut} />        
         <Select label="Тип" name="roomType" defaultValue={filters.roomType} options={[["", "будь-який"], ...roomTypeOptions]} />
         <Select label="Сортувати за" name="sortBy" defaultValue={filters.sortBy} options={[["ROOM_NUMBER", "номером"], ["PRICE_PER_NIGHT", "ціною"]]} />
         <Select label="Порядок" name="sortOrder" defaultValue={filters.sortOrder} options={[["ASC", "зростання"], ["DESC", "спадання"]]} />
