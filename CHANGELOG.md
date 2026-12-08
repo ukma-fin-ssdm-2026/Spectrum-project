@@ -7,15 +7,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
 
-## [0.4.0] - <2026-12-07>
+## [0.4.0] - 2026-12-08
 
-### Feature
+### Added
 
-- Added booking APIs for clients to request, view, and cancel their own bookings and for workers to view, approve, and cancel bookings.
-- Added per-hotel booking settings for admins to configure pending booking expiration, check-in time, and time zone.
-- Pending bookings hold rooms for the requested dates. The expiration scheduler releases holds when bookings expire, and inventory transactions prevent overlapping bookings.
-- Hotel and room searches now use check-in and check-out dates to filter by room availability. Room results include available counts by room type.
-- Creating or updating a room can lower the hotel's listed nightly price or set it when no price exists.
+- Booking API: clients request, view and cancel their own bookings; workers view, approve and cancel bookings.
+- Per-hotel booking settings for administrators: pending booking expiration, check-in and check-out time, time zone.
+- Pending bookings hold rooms for the requested dates; an expiration scheduler releases expired holds, and inventory transactions prevent overlapping bookings.
+- Hotel and room searches use check-in and check-out dates to filter by availability; room results include available counts by room type.
+- React web client served by the API: hotel search with a date calendar and filters, hotel page with rooms and booking, "My bookings" with cancellation, booking approval for workers, room management with an amenity picker, invitations for administrators.
+
+### Changed
+
+- The hotel price is the lowest price of its active rooms, converted to USD (`priceCurrency`); price filters and sorting use USD.
 
 ## [0.3.1] - 2026-12-07
 
