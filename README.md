@@ -40,7 +40,8 @@ Roles are described in the [Team charter](TeamCharter.md); the task process is d
 - [Threat model (STRIDE)](docs/architecture/threat-model.md)
 - [Traceability matrix](docs/architecture/traceability-matrix.md)
 - Architecture decisions: [ADR-001](docs/architecture/decisions/ADR-001.md) (architectural
-  style), [ADR-002](docs/architecture/decisions/ADR-002.md) (data storage)
+  style), [ADR-002](docs/architecture/decisions/ADR-002.md) (data storage),
+  [ADR-003](docs/architecture/decisions/ADR-003.md) (preventing double bookings)
 
 ### Diagrams:
 
