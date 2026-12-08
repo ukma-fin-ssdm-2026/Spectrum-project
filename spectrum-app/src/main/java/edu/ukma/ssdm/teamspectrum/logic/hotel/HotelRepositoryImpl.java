@@ -126,6 +126,18 @@ public class HotelRepositoryImpl implements HotelRepository {
   @Retry
   @ExponentialBackoff
   @RetryWhen(exception = DatabaseTimeoutPredicate.class)
+  public List<String> listAmenities() {
+    return dsl.select(AMENITIES.NAME)
+        .from(AMENITIES)
+        .orderBy(AMENITIES.NAME)
+        .queryTimeout(config.queryTimeoutSeconds())
+        .fetch(AMENITIES.NAME);
+  }
+
+  @Override
+  @Retry
+  @ExponentialBackoff
+  @RetryWhen(exception = DatabaseTimeoutPredicate.class)
   public Optional<HotelRecord> findById(UUID id) {
     return dsl.selectFrom(HOTELS)
         .where(HOTELS.ID.eq(id))

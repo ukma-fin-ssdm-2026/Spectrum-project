@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, errorText, queryString, type Page } from "../../api";
+import { api, errorText } from "../../api";
 import "./AmenitiesPickerStyles.css";
 
 const amenitiesBackEndRoute = "/v1/api/hotels/amenities";
-const AMENITIES_PAGE_SIZE = 100;
-// const TEST_AMENITIES = ["balcony", "air-cond", "air-cond", "e", "window", "air-4", "air-cond", "air-5", "air-cond", "air-cond", "air-cond", "air-cond", "air-cond", "air-cond", "air-cond", "air-cond", "air-cond"];
-const TEST_AMENITIES = ["balcony", "window"];
 
 function displayAmenity(amenity: string): string {
   return amenity
@@ -40,24 +37,10 @@ export function AmenitiesPicker({ selected = [] }: { selected?: string[] }) {
 
     async function loadAmenities() {
       try {
-        const firstPage = await api<Page<string>>(
-          "GET",
-          `${amenitiesBackEndRoute}?${queryString({ limit: AMENITIES_PAGE_SIZE, page: 0 })}`,
-        );
-        const remainingPages = await Promise.all(
-          Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-            api<Page<string>>(
-              "GET",
-              `${amenitiesBackEndRoute}?${queryString({ limit: AMENITIES_PAGE_SIZE, page: index + 1 })}`,
-            ),
-          ),
-        );
-        if (!cancelled) setAmenities([...firstPage.items, ...remainingPages.flatMap((page) => page.items)]);
+        const { items } = await api<{ items: string[] }>("GET", amenitiesBackEndRoute);
+        if (!cancelled) setAmenities(items);
       } catch (cause) {
-        if (!cancelled) {
-          setAmenities(TEST_AMENITIES);
-          setError(`${errorText(cause)} Showing test amenities.`);
-        }
+        if (!cancelled) setError(errorText(cause));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -70,7 +53,6 @@ export function AmenitiesPicker({ selected = [] }: { selected?: string[] }) {
   const allAmenities = [...new Set([...amenities, ...selected])];
 
   return (
-    (amenities.length > 0)? 
     <fieldset className="amenities-area">
       <legend>Зручності</legend>
       {loading ? <p className="muted">Завантаження зручностей…</p> : null}
@@ -78,11 +60,9 @@ export function AmenitiesPicker({ selected = [] }: { selected?: string[] }) {
       {!loading && !error && amenities.length === 0 ? <p className="muted">Зручностей поки немає.</p> : null}
       <div className="amenities-list">
         {allAmenities.map((amenity) => (
-        <OneAmenity key={amenity} amenity={amenity} checked={selected.includes(amenity)} />
-      ))}
+          <OneAmenity key={amenity} amenity={amenity} checked={selected.includes(amenity)} />
+        ))}
       </div>
     </fieldset>
- : 
-<></>
   );
 }

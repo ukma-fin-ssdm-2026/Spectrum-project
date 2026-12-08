@@ -28,6 +28,6 @@ export const listFromText = (text: string): string[] =>
   text.split(",").map((s) => s.trim()).filter(Boolean);
 
 /** Hotel "price from" (lowest active room price in UAH); 0 means the hotel has no active room yet. */
-export function hotelPrice(amount: number | null | undefined): string {
-  return amount ? `від ${money(amount)} / ніч` : "ще немає кімнат";
+export function hotelPrice(amount: number | null | undefined, currency = "UAH"): string {
+  return amount ? `від ${money(amount, currency)} / ніч` : "ще немає кімнат";
 }

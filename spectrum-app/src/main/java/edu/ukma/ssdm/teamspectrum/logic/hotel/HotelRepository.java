@@ -22,6 +22,8 @@ public interface HotelRepository {
 
   Set<String> activeForeignRoomCurrencies();
 
+  List<String> listAmenities();
+
   Optional<HotelRecord> findById(UUID id);
 
   Optional<HotelRecord> findByName(String name);
