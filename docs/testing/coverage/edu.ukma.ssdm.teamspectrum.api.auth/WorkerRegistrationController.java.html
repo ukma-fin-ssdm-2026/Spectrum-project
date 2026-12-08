@@ -28,9 +28,9 @@ public class WorkerRegistrationController {
   private final WorkerInvitationService invitationService;
 
   @Inject
-<span class="fc" id="L31">  public WorkerRegistrationController(WorkerInvitationService invitationService) {</span>
-<span class="fc" id="L32">    this.invitationService = invitationService;</span>
-<span class="fc" id="L33">  }</span>
+<span class="nc" id="L31">  public WorkerRegistrationController(WorkerInvitationService invitationService) {</span>
+<span class="nc" id="L32">    this.invitationService = invitationService;</span>
+<span class="nc" id="L33">  }</span>
 
   @POST
   @Operation(summary = &quot;Complete worker registration using a one-time invitation&quot;)
@@ -48,13 +48,13 @@ public class WorkerRegistrationController {
       description = &quot;Invitation is invalid, expired, or already used&quot;)
   public Response register(@Valid @NotNull CompleteWorkerRegistrationRequest request) {
     try {
-<span class="fc" id="L51">      return AuthController.authResponse(</span>
+<span class="nc" id="L51">      return AuthController.authResponse(</span>
           Response.Status.CREATED,
-<span class="fc" id="L53">          invitationService.completeRegistration(request.token(), request.password()));</span>
-<span class="fc" id="L54">    } catch (EmailAlreadyRegisteredException e) {</span>
-<span class="fc" id="L55">      return Response.status(Response.Status.CONFLICT).build();</span>
-<span class="fc" id="L56">    } catch (InvalidWorkerInvitationException e) {</span>
-<span class="fc" id="L57">      return Response.status(Response.Status.GONE).build();</span>
+<span class="nc" id="L53">          invitationService.completeRegistration(request.token(), request.password()));</span>
+<span class="nc" id="L54">    } catch (EmailAlreadyRegisteredException e) {</span>
+<span class="nc" id="L55">      return Response.status(Response.Status.CONFLICT).build();</span>
+<span class="nc" id="L56">    } catch (InvalidWorkerInvitationException e) {</span>
+<span class="nc" id="L57">      return Response.status(Response.Status.GONE).build();</span>
     }
   }
 }

@@ -17,7 +17,7 @@ public record InventoryTransactionInvocation&lt;T&gt;(Function&lt;DSLContext, T&
 <span class="nc" id="L17">      throw new InventoryDeadlineExceededException();</span>
     }
 <span class="fc" id="L19">    long remaining = deadline - System.nanoTime();</span>
-<span class="fc bfc" id="L20" title="All 2 branches covered.">    if (remaining &lt;= 0) throw new InventoryDeadlineExceededException();</span>
+<span class="pc bpc" id="L20" title="1 of 2 branches missed.">    if (remaining &lt;= 0) throw new InventoryDeadlineExceededException();</span>
 <span class="fc" id="L21">    return Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining));</span>
   }
 }

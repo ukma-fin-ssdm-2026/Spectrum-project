@@ -46,30 +46,30 @@ public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking, RoomC
 <span class="fc" id="L46">    Objects.requireNonNull(retryBudget, &quot;Transaction retry budget must not be null&quot;);</span>
 <span class="fc" id="L47">    Objects.requireNonNull(retry, &quot;Retry configuration must not be null&quot;);</span>
     // Monotonic deadlines require a budget representable in nanoseconds.
-<span class="fc bfc" id="L49" title="All 2 branches covered.">    if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) &gt; 0) {</span>
-<span class="fc" id="L50">      throw new ArithmeticException(&quot;Transaction retry budget exceeds the nanosecond range&quot;);</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">    if (retryBudget.value().compareTo(Duration.ofNanos(Long.MAX_VALUE)) &gt; 0) {</span>
+<span class="nc" id="L50">      throw new ArithmeticException(&quot;Transaction retry budget exceeds the nanosecond range&quot;);</span>
     }
 <span class="fc" id="L52">  }</span>
 
   public record JwtConfig(String secret, String issuer, PositiveDuration tokenLifetime) {
 <span class="fc" id="L55">    public JwtConfig {</span>
-<span class="fc bfc" id="L56" title="All 2 branches covered.">      if (Objects.requireNonNull(secret, &quot;JWT secret must not be null&quot;).isBlank()) {</span>
-<span class="fc" id="L57">        throw new IllegalArgumentException(&quot;JWT secret must not be blank&quot;);</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">      if (Objects.requireNonNull(secret, &quot;JWT secret must not be null&quot;).isBlank()) {</span>
+<span class="nc" id="L57">        throw new IllegalArgumentException(&quot;JWT secret must not be blank&quot;);</span>
       }
-<span class="fc bfc" id="L59" title="All 2 branches covered.">      if (Objects.requireNonNull(issuer, &quot;JWT issuer must not be null&quot;).isBlank()) {</span>
-<span class="fc" id="L60">        throw new IllegalArgumentException(&quot;JWT issuer must not be blank&quot;);</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">      if (Objects.requireNonNull(issuer, &quot;JWT issuer must not be null&quot;).isBlank()) {</span>
+<span class="nc" id="L60">        throw new IllegalArgumentException(&quot;JWT issuer must not be blank&quot;);</span>
       }
 <span class="fc" id="L62">      if (Objects.requireNonNull(tokenLifetime, &quot;Token lifetime must not be null&quot;)</span>
 <span class="fc" id="L63">              .value()</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">              .getSeconds()</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">              .getSeconds()</span>
           &lt; 1) {
-<span class="fc" id="L66">        throw new IllegalArgumentException(&quot;Token lifetime must be at least one second&quot;);</span>
+<span class="nc" id="L66">        throw new IllegalArgumentException(&quot;Token lifetime must be at least one second&quot;);</span>
       }
 <span class="fc" id="L68">    }</span>
 
     @Override
     public @NonNull String toString() {
-<span class="fc" id="L72">      return &quot;JwtConfig[secret=&lt;redacted&gt;, issuer=&quot;</span>
+<span class="nc" id="L72">      return &quot;JwtConfig[secret=&lt;redacted&gt;, issuer=&quot;</span>
           + issuer
           + &quot;, tokenLifetime=&quot;
           + tokenLifetime
@@ -82,16 +82,16 @@ public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking, RoomC
 <span class="fc" id="L82">    public DbConfig {</span>
 <span class="fc" id="L83">      if (Objects.requireNonNull(queryTimeout, &quot;Query timeout must not be null&quot;)</span>
 <span class="fc" id="L84">              .value()</span>
-<span class="fc bfc" id="L85" title="All 2 branches covered.">              .getSeconds()</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">              .getSeconds()</span>
           &lt; 1) {
-<span class="fc" id="L87">        throw new IllegalArgumentException(&quot;Query timeout must be at least one second&quot;);</span>
+<span class="nc" id="L87">        throw new IllegalArgumentException(&quot;Query timeout must be at least one second&quot;);</span>
       }
-<span class="fc bfc" id="L89" title="All 2 branches covered.">      if (queryTimeout.value().toSeconds() &gt; Integer.MAX_VALUE) {</span>
-<span class="fc" id="L90">        throw new ArithmeticException(&quot;Query timeout exceeds the integer second range&quot;);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">      if (queryTimeout.value().toSeconds() &gt; Integer.MAX_VALUE) {</span>
+<span class="nc" id="L90">        throw new ArithmeticException(&quot;Query timeout exceeds the integer second range&quot;);</span>
       }
 <span class="fc" id="L92">      Objects.requireNonNull(transactionTimeout, &quot;Transaction timeout must not be null&quot;);</span>
-<span class="fc bfc" id="L93" title="All 2 branches covered.">      if (transactionTimeout.value().toMillis() &gt; Integer.MAX_VALUE) {</span>
-<span class="fc" id="L94">        throw new ArithmeticException(&quot;Transaction timeout exceeds the integer millisecond range&quot;);</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">      if (transactionTimeout.value().toMillis() &gt; Integer.MAX_VALUE) {</span>
+<span class="nc" id="L94">        throw new ArithmeticException(&quot;Transaction timeout exceeds the integer millisecond range&quot;);</span>
       }
 <span class="fc" id="L96">      Objects.requireNonNull(retry, &quot;Retry configuration must not be null&quot;);</span>
 <span class="fc" id="L97">    }</span>
@@ -112,8 +112,8 @@ public record AppConfig(JwtConfig jwt, DbConfig db, BookingConfig booking, RoomC
 <span class="fc" id="L112">      Objects.requireNonNull(delay, &quot;Retry delay must not be null&quot;);</span>
 <span class="fc" id="L113">      Objects.requireNonNull(jitter, &quot;Retry jitter must not be null&quot;);</span>
 <span class="fc" id="L114">      Objects.requireNonNull(maxDelay, &quot;Maximum retry delay must not be null&quot;);</span>
-<span class="pc bpc" id="L115" title="1 of 6 branches missed.">      if (maxRetries &lt; 0 || backoffFactor &lt; 1 || maxDelay.value().compareTo(delay.value()) &lt; 0) {</span>
-<span class="fc" id="L116">        throw new IllegalArgumentException(&quot;Invalid database retry settings&quot;);</span>
+<span class="pc bpc" id="L115" title="3 of 6 branches missed.">      if (maxRetries &lt; 0 || backoffFactor &lt; 1 || maxDelay.value().compareTo(delay.value()) &lt; 0) {</span>
+<span class="nc" id="L116">        throw new IllegalArgumentException(&quot;Invalid database retry settings&quot;);</span>
       }
 <span class="fc" id="L118">    }</span>
   }

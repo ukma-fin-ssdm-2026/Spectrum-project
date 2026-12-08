@@ -23,30 +23,30 @@ public class BookingExpirationScheduler {
 <span class="fc" id="L23">  }</span>
 
   void startup(@Observes StartupEvent event) {
-<span class="fc bfc" id="L26" title="All 2 branches covered.">    if (config.expirationEnabled()) sweepSafely();</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">    if (config.expirationEnabled()) sweepSafely();</span>
 <span class="fc" id="L27">  }</span>
 
   @Scheduled(
       every = &quot;${app.booking.expiration-interval:60s}&quot;,
       concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
   void scheduled() {
-<span class="fc bfc" id="L33" title="All 2 branches covered.">    if (config.expirationEnabled()) sweepSafely();</span>
-<span class="fc" id="L34">  }</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">    if (config.expirationEnabled()) sweepSafely();</span>
+<span class="nc" id="L34">  }</span>
 
   private void sweepSafely() {
     try {
-<span class="fc" id="L38">      expireDueBookings();</span>
-<span class="fc" id="L39">    } catch (RuntimeException failure) {</span>
-<span class="fc" id="L40">      LOG.warn(&quot;Booking expiration sweep failed; the next sweep will retry&quot;, failure);</span>
-<span class="fc" id="L41">    }</span>
-<span class="fc" id="L42">  }</span>
+<span class="nc" id="L38">      expireDueBookings();</span>
+<span class="nc" id="L39">    } catch (RuntimeException failure) {</span>
+<span class="nc" id="L40">      LOG.warn(&quot;Booking expiration sweep failed; the next sweep will retry&quot;, failure);</span>
+<span class="nc" id="L41">    }</span>
+<span class="nc" id="L42">  }</span>
 
   public int expireDueBookings() {
-<span class="fc bfc" id="L45" title="All 2 branches covered.">    return switch (service.expireDueBookings()) {</span>
-<span class="fc" id="L46">      case BookingExpirationResult.Success result -&gt; result.expired();</span>
-<span class="fc" id="L47">      case BookingExpirationResult.TemporarilyUnavailable() -&gt; {</span>
-<span class="fc" id="L48">        LOG.warn(&quot;Booking expiration temporarily unavailable; the next sweep will retry&quot;);</span>
-<span class="fc" id="L49">        yield 0;</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">    return switch (service.expireDueBookings()) {</span>
+<span class="nc" id="L46">      case BookingExpirationResult.Success result -&gt; result.expired();</span>
+<span class="nc" id="L47">      case BookingExpirationResult.TemporarilyUnavailable() -&gt; {</span>
+<span class="nc" id="L48">        LOG.warn(&quot;Booking expiration temporarily unavailable; the next sweep will retry&quot;);</span>
+<span class="nc" id="L49">        yield 0;</span>
       }
     };
   }

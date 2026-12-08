@@ -17,34 +17,34 @@ public final class BookingPolicy {
   }
 
   public static boolean visibleTo(BookingRecord booking, BookingActor actor) {
-<span class="fc bfc" id="L20" title="All 4 branches covered.">    return actor.worker() || booking.clientId().equals(actor.userId());</span>
+<span class="pc bpc" id="L20" title="2 of 4 branches missed.">    return actor.worker() || booking.clientId().equals(actor.userId());</span>
   }
 
   public static boolean expired(BookingRecord booking, Instant now) {
 <span class="fc bfc" id="L24" title="All 2 branches covered.">    return booking.status() == BookingStatus.PENDING</span>
-<span class="fc bfc" id="L25" title="All 2 branches covered.">        &amp;&amp; booking.expiresAt() != null</span>
-<span class="fc bfc" id="L26" title="All 2 branches covered.">        &amp;&amp; !now.isBefore(booking.expiresAt());</span>
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        &amp;&amp; booking.expiresAt() != null</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        &amp;&amp; !now.isBefore(booking.expiresAt());</span>
   }
 
   public static BookingRecord effective(BookingRecord booking, Instant now) {
-<span class="fc bfc" id="L30" title="All 2 branches covered.">    return expired(booking, now)</span>
-<span class="fc" id="L31">        ? cancelled(booking, booking.expiresAt(), EXPIRATION_REASON)</span>
+<span class="pc bpc" id="L30" title="1 of 2 branches missed.">    return expired(booking, now)</span>
+<span class="nc" id="L31">        ? cancelled(booking, booking.expiresAt(), EXPIRATION_REASON)</span>
 <span class="fc" id="L32">        : booking;</span>
   }
 
   public static Decision approval(BookingRecord booking) {
-<span class="fc bfc" id="L36" title="All 3 branches covered.">    return switch (booking.status()) {</span>
-<span class="fc" id="L37">      case APPROVED -&gt; Decision.UNCHANGED;</span>
+<span class="pc bpc" id="L36" title="2 of 3 branches missed.">    return switch (booking.status()) {</span>
+<span class="nc" id="L37">      case APPROVED -&gt; Decision.UNCHANGED;</span>
 <span class="fc" id="L38">      case PENDING -&gt; Decision.APPLY;</span>
-<span class="fc" id="L39">      case CANCELLED -&gt; Decision.CONFLICT;</span>
+<span class="nc" id="L39">      case CANCELLED -&gt; Decision.CONFLICT;</span>
     };
   }
 
   public static Decision cancellation(BookingRecord booking, BookingActor actor, Instant now) {
-<span class="fc bfc" id="L44" title="All 2 branches covered.">    if (!visibleTo(booking, actor)) return Decision.FORBIDDEN;</span>
-<span class="fc bfc" id="L45" title="All 2 branches covered.">    if (booking.status() == BookingStatus.CANCELLED) return Decision.UNCHANGED;</span>
-<span class="fc bfc" id="L46" title="All 4 branches covered.">    if (!actor.worker() &amp;&amp; !now.isBefore(booking.checkInAt())) return Decision.CONFLICT;</span>
-<span class="fc" id="L47">    return Decision.APPLY;</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">    if (!visibleTo(booking, actor)) return Decision.FORBIDDEN;</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">    if (booking.status() == BookingStatus.CANCELLED) return Decision.UNCHANGED;</span>
+<span class="nc bnc" id="L46" title="All 4 branches missed.">    if (!actor.worker() &amp;&amp; !now.isBefore(booking.checkInAt())) return Decision.CONFLICT;</span>
+<span class="nc" id="L47">    return Decision.APPLY;</span>
   }
 
   public static BookingRecord approved(BookingRecord booking, Instant now) {
@@ -53,7 +53,7 @@ public final class BookingPolicy {
   }
 
   public static BookingRecord cancelled(BookingRecord booking, Instant now, String reason) {
-<span class="fc" id="L56">    return changed(booking, BookingStatus.CANCELLED, booking.approvedAt(), now, reason);</span>
+<span class="nc" id="L56">    return changed(booking, BookingStatus.CANCELLED, booking.approvedAt(), now, reason);</span>
   }
 
   private static BookingRecord changed(

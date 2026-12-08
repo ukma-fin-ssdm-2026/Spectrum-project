@@ -68,50 +68,50 @@ import org.jooq.impl.DSL;
       int offset,
       int limit,
       Instant now) {
-<span class="fc" id="L71">    Condition filter = pageFilter(clientId, criteria, now);</span>
-<span class="fc" id="L72">    long total =</span>
-<span class="fc" id="L73">        tx.selectCount().from(BOOKINGS).where(filter).fetchOptional(0, Long.class).orElse(0L);</span>
-<span class="fc" id="L74">    var rows =</span>
-<span class="fc" id="L75">        tx.selectFrom(BOOKINGS)</span>
-<span class="fc" id="L76">            .where(filter)</span>
-<span class="fc" id="L77">            .orderBy(BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.asc())</span>
-<span class="fc" id="L78">            .offset(offset)</span>
-<span class="fc" id="L79">            .limit(limit)</span>
-<span class="fc" id="L80">            .fetch(BookingRepositoryImpl::toBooking);</span>
-<span class="fc" id="L81">    return new BookingPage(rows, total);</span>
+<span class="nc" id="L71">    Condition filter = pageFilter(clientId, criteria, now);</span>
+<span class="nc" id="L72">    long total =</span>
+<span class="nc" id="L73">        tx.selectCount().from(BOOKINGS).where(filter).fetchOptional(0, Long.class).orElse(0L);</span>
+<span class="nc" id="L74">    var rows =</span>
+<span class="nc" id="L75">        tx.selectFrom(BOOKINGS)</span>
+<span class="nc" id="L76">            .where(filter)</span>
+<span class="nc" id="L77">            .orderBy(BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.asc())</span>
+<span class="nc" id="L78">            .offset(offset)</span>
+<span class="nc" id="L79">            .limit(limit)</span>
+<span class="nc" id="L80">            .fetch(BookingRepositoryImpl::toBooking);</span>
+<span class="nc" id="L81">    return new BookingPage(rows, total);</span>
   }
 
   private static Condition pageFilter(UUID clientId, BookingSearchCriteria criteria, Instant now) {
-<span class="pc bpc" id="L85" title="1 of 2 branches missed.">    Condition filter = clientId == null ? DSL.trueCondition() : BOOKINGS.CLIENT_ID.eq(clientId);</span>
-<span class="pc bpc" id="L86" title="1 of 2 branches missed.">    if (criteria.hotelId() != null) filter = filter.and(BOOKINGS.HOTEL_ID.eq(criteria.hotelId()));</span>
-<span class="pc bpc" id="L87" title="1 of 2 branches missed.">    if (criteria.roomId() != null) filter = filter.and(BOOKINGS.ROOM_ID.eq(criteria.roomId()));</span>
-<span class="fc bfc" id="L88" title="All 2 branches covered.">    return criteria.status() == null ? filter : filter.and(statusFilter(criteria.status(), now));</span>
+<span class="nc bnc" id="L85" title="All 2 branches missed.">    Condition filter = clientId == null ? DSL.trueCondition() : BOOKINGS.CLIENT_ID.eq(clientId);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">    if (criteria.hotelId() != null) filter = filter.and(BOOKINGS.HOTEL_ID.eq(criteria.hotelId()));</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">    if (criteria.roomId() != null) filter = filter.and(BOOKINGS.ROOM_ID.eq(criteria.roomId()));</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">    return criteria.status() == null ? filter : filter.and(statusFilter(criteria.status(), now));</span>
   }
 
   private static Condition statusFilter(BookingStatus status, Instant now) {
-<span class="pc bpc" id="L92" title="1 of 3 branches missed.">    return switch (status) {</span>
+<span class="nc bnc" id="L92" title="All 3 branches missed.">    return switch (status) {</span>
       case PENDING -&gt;
-<span class="fc" id="L94">          BOOKINGS</span>
+<span class="nc" id="L94">          BOOKINGS</span>
               .STATUS
-<span class="fc" id="L96">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.PENDING)</span>
-<span class="fc" id="L97">              .and(BookingAvailability.live(now));</span>
+<span class="nc" id="L96">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.PENDING)</span>
+<span class="nc" id="L97">              .and(BookingAvailability.live(now));</span>
       case APPROVED -&gt;
 <span class="nc" id="L99">          BOOKINGS.STATUS.eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.APPROVED);</span>
       case CANCELLED -&gt;
-<span class="fc" id="L101">          BOOKINGS</span>
+<span class="nc" id="L101">          BOOKINGS</span>
               .STATUS
-<span class="fc" id="L103">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
-<span class="fc" id="L104">              .or(BookingAvailability.expired(now));</span>
+<span class="nc" id="L103">              .eq(edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
+<span class="nc" id="L104">              .or(BookingAvailability.expired(now));</span>
     };
   }
 
   public int expireDueBookings(DSLContext tx, Instant now) {
-<span class="fc" id="L109">    return tx.update(BOOKINGS)</span>
-<span class="fc" id="L110">        .set(BOOKINGS.STATUS, edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
-<span class="fc" id="L111">        .set(BOOKINGS.CANCELLED_AT, BOOKINGS.EXPIRES_AT)</span>
-<span class="fc" id="L112">        .set(BOOKINGS.CANCELLATION_REASON, BookingPolicy.EXPIRATION_REASON)</span>
-<span class="fc" id="L113">        .where(BookingAvailability.expired(now))</span>
-<span class="fc" id="L114">        .execute();</span>
+<span class="nc" id="L109">    return tx.update(BOOKINGS)</span>
+<span class="nc" id="L110">        .set(BOOKINGS.STATUS, edu.ukma.ssdm.teamspectrum.db.jooq.enums.BookingStatus.CANCELLED)</span>
+<span class="nc" id="L111">        .set(BOOKINGS.CANCELLED_AT, BOOKINGS.EXPIRES_AT)</span>
+<span class="nc" id="L112">        .set(BOOKINGS.CANCELLATION_REASON, BookingPolicy.EXPIRATION_REASON)</span>
+<span class="nc" id="L113">        .where(BookingAvailability.expired(now))</span>
+<span class="nc" id="L114">        .execute();</span>
   }
 
   private static BookingRecord toBooking(BookingsRecord row) {

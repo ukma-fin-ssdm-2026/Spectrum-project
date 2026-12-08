@@ -26,6 +26,7 @@ import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -204,7 +205,8 @@ class HotelRepositoryImplTest {
 
   @Test
   void convertsRoomRatesForHotelPricesAndFiltersAfterCurrencyChange() {
-    when(exchangeRates.fetchRate("EUR", "USD")).thenReturn(new BigDecimal("1.25"));
+    when(exchangeRates.fetchRate(Currency.getInstance("EUR"), Currency.getInstance("USD")))
+        .thenReturn(new BigDecimal("1.25"));
     var hotel = hotel("Mixed rates", "Kyiv", "Podil", 100, 4.0, Set.of());
     repository.add(hotel);
     addRoom(hotel, "101", Set.of());
@@ -249,12 +251,13 @@ class HotelRepositoryImplTest {
             .compareTo(BigDecimal.valueOf(90)));
     assertEquals(1, repository.count(withoutDates));
     assertEquals(1, repository.findPage(withDates, 0, 10).totalItems());
-    verify(exchangeRates).fetchRate("EUR", "USD");
+    verify(exchangeRates).fetchRate(Currency.getInstance("EUR"), Currency.getInstance("USD"));
   }
 
   @Test
   void reportsNoHotelPriceWhenAnActiveRoomCannotBeConverted() {
-    when(exchangeRates.fetchRate("GBP", "USD")).thenThrow(new ExchangeRateException("Unavailable"));
+    when(exchangeRates.fetchRate(Currency.getInstance("GBP"), Currency.getInstance("USD")))
+        .thenThrow(new ExchangeRateException("Unavailable"));
     var hotel = hotel("Unknown minimum", "Kyiv", "Podil", 100, 4.0, Set.of());
     repository.add(hotel);
     addRoom(hotel, "101", Set.of());

@@ -32,12 +32,12 @@ public record GetHotelsParams(
         LocalDate checkOut,
     @QueryParam(&quot;minPrice&quot;)
         @DecimalMin(&quot;0.0&quot;)
-        @Parameter(example = minPriceExample)
+        @Parameter(description = &quot;Minimum nightly rate in USD&quot;, example = minPriceExample)
         @Schema(examples = {minPriceExample})
         BigDecimal minPrice,
     @QueryParam(&quot;maxPrice&quot;)
         @DecimalMin(&quot;0.0&quot;)
-        @Parameter(example = maxPriceExample)
+        @Parameter(description = &quot;Maximum nightly rate in USD&quot;, example = maxPriceExample)
         @Schema(examples = {maxPriceExample})
         BigDecimal maxPrice,
     @QueryParam(&quot;minRating&quot;)
@@ -72,15 +72,15 @@ public record GetHotelsParams(
   static final String amenitiesExample = &quot;Wi-Fi&quot;;
 
 <span class="fc" id="L74">  public GetHotelsParams {</span>
-<span class="fc bfc" id="L75" title="All 2 branches covered.">    amenities = amenities == null ? List.of() : List.copyOf(amenities);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">    amenities = amenities == null ? List.of() : List.copyOf(amenities);</span>
 <span class="fc" id="L76">  }</span>
 
   @AssertTrue(
       message = &quot;checkIn and checkOut must be supplied together, with checkOut after checkIn&quot;)
   @Schema(hidden = true)
   public boolean isDateRangeValid() {
-<span class="fc bfc" id="L82" title="All 8 branches covered.">    return checkIn == null &amp;&amp; checkOut == null</span>
-<span class="fc bfc" id="L83" title="All 2 branches covered.">        || checkIn != null &amp;&amp; checkOut != null &amp;&amp; checkOut.isAfter(checkIn);</span>
+<span class="pc bpc" id="L82" title="5 of 8 branches missed.">    return checkIn == null &amp;&amp; checkOut == null</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        || checkIn != null &amp;&amp; checkOut != null &amp;&amp; checkOut.isAfter(checkIn);</span>
   }
 
   public GetHotelsParams(

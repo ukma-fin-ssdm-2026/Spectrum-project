@@ -4,12 +4,12 @@ package edu.ukma.ssdm.teamspectrum.logic.booking;
 public sealed interface BookingMutationResult {
 <span class="fc" id="L5">  record Success(BookingRecord booking) implements BookingMutationResult {}</span>
 
-<span class="fc" id="L7">  record NotFound() implements BookingMutationResult {}</span>
+<span class="nc" id="L7">  record NotFound() implements BookingMutationResult {}</span>
 
-<span class="fc" id="L9">  record Forbidden() implements BookingMutationResult {}</span>
+<span class="nc" id="L9">  record Forbidden() implements BookingMutationResult {}</span>
 
-<span class="fc" id="L11">  record Conflict() implements BookingMutationResult {}</span>
+<span class="nc" id="L11">  record Conflict() implements BookingMutationResult {}</span>
 
-<span class="fc" id="L13">  record TemporarilyUnavailable() implements BookingMutationResult {}</span>
+<span class="nc" id="L13">  record TemporarilyUnavailable() implements BookingMutationResult {}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

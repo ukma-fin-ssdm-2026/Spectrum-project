@@ -1,98 +1,135 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.currency;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
-import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.io.IOException;
+import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.WebApplicationException;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Currency;
-import java.util.Locale;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 @ApplicationScoped
 public class FrankfurterExchangeRateClient implements ExchangeRateClient {
-  private final URI baseUri;
-  private final HttpClient httpClient;
-  private final ObjectReader responseReader;
+  private final FrankfurterRestClient client;
 
   @Inject
-  public FrankfurterExchangeRateClient(
-      @ConfigProperty(
-              name = "app.exchange-rate.frankfurter.base-url",
-              defaultValue = "https://api.frankfurter.dev")
-          URI baseUri,
-      ObjectMapper objectMapper) {
-    this.baseUri = baseUri;
-    this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-    this.responseReader =
-        objectMapper
-            .reader()
-            .with(
-                DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
-                DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+  public FrankfurterExchangeRateClient(@RestClient FrankfurterRestClient client) {
+    this.client = client;
   }
 
   @Override
-  public BigDecimal fetchRate(String fromCurrency, String toCurrency) {
-    String base = currencyCode(fromCurrency);
-    String quote = currencyCode(toCurrency);
+  public BigDecimal fetchRate(Currency fromCurrency, Currency toCurrency) {
+    String base = fromCurrency.getCurrencyCode();
+    String quote = toCurrency.getCurrencyCode();
     if (base.equals(quote)) {
       return BigDecimal.ONE;
     }
 
     String pair = base + "/" + quote;
-    HttpRequest request =
-        HttpRequest.newBuilder(baseUri.resolve("/v2/rate/" + pair))
-            .timeout(Duration.ofSeconds(5))
-            .header("Accept", "application/json")
-            .GET()
-            .build();
+    Rate response = fetch(() -> client.getRate(base, quote), pair);
+    return readRate(response, fromCurrency, toCurrency);
+  }
 
-    try {
-      HttpResponse<String> response =
-          httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-      if (response.statusCode() != 200) {
-        throw new ExchangeRateException(
-            "Frankfurter returned HTTP " + response.statusCode() + " for " + pair);
-      }
+  @Override
+  public Map<Currency, BigDecimal> fetchRates(Currency fromCurrency, Set<Currency> toCurrencies) {
+    Set<Currency> quotes =
+        toCurrencies.stream()
+            .filter(target -> !fromCurrency.equals(target))
+            .collect(Collectors.toUnmodifiableSet());
+    boolean includeIdentityRate = toCurrencies.contains(fromCurrency);
+    if (quotes.isEmpty()) {
+      return includeIdentityRate ? Map.of(fromCurrency, BigDecimal.ONE) : Map.of();
+    }
 
-      JsonNode body = responseReader.readTree(response.body());
-      JsonNode rate = body.path("rate");
-      if (!base.equals(body.path("base").asText())
-          || !quote.equals(body.path("quote").asText())
-          || !rate.isNumber()
-          || rate.decimalValue().signum() <= 0) {
-        throw new ExchangeRateException("Frankfurter returned an invalid rate for " + pair);
-      }
-      return rate.decimalValue();
-    } catch (IOException failure) {
-      throw new ExchangeRateException("Could not read Frankfurter rate for " + pair, failure);
-    } catch (InterruptedException failure) {
-      Thread.currentThread().interrupt();
+    Map<Currency, BigDecimal> rates = fetchQuotedRates(fromCurrency, quotes);
+    if (includeIdentityRate) {
+      rates.put(fromCurrency, BigDecimal.ONE);
+    }
+    return Map.copyOf(rates);
+  }
+
+  private Map<Currency, BigDecimal> fetchQuotedRates(Currency fromCurrency, Set<Currency> quotes) {
+    String base = fromCurrency.getCurrencyCode();
+    Set<String> quoteCodes =
+        quotes.stream()
+            .map(Currency::getCurrencyCode)
+            .collect(Collectors.toCollection(TreeSet::new));
+    String description = base + "/[" + String.join(",", quoteCodes) + "]";
+    List<Rate> responses = fetch(() -> client.getRates(base, quoteCodes), description);
+    if (responses == null) {
       throw new ExchangeRateException(
-          "Interrupted while fetching Frankfurter rate for " + pair, failure);
+          "Frankfurter returned an invalid rate list for " + description);
+    }
+    Map<Currency, BigDecimal> rates =
+        responses.stream()
+            .map(row -> readQuote(row, fromCurrency, quotes))
+            .collect(
+                Collectors.toMap(
+                    Map.Entry::getKey,
+                    Map.Entry::getValue,
+                    (first, duplicate) -> {
+                      throw new ExchangeRateException(
+                          "Frankfurter returned a duplicate quote for " + description);
+                    },
+                    HashMap::new));
+    requireAllQuotes(base, quotes, rates);
+    return rates;
+  }
+
+  private static void requireAllQuotes(
+      String base, Set<Currency> quotes, Map<Currency, BigDecimal> rates) {
+    if (rates.size() == quotes.size()) {
+      return;
+    }
+    String missingQuotes =
+        quotes.stream()
+            .filter(quote -> !rates.containsKey(quote))
+            .map(Currency::getCurrencyCode)
+            .sorted()
+            .collect(Collectors.joining(","));
+    throw new ExchangeRateException("Frankfurter omitted rates for " + base + "/" + missingQuotes);
+  }
+
+  private static Map.Entry<Currency, BigDecimal> readQuote(
+      Rate row, Currency base, Set<Currency> requestedQuotes) {
+    Currency quote = row == null ? null : row.to();
+    if (quote == null || !requestedQuotes.contains(quote)) {
+      throw new ExchangeRateException(
+          "Frankfurter returned an unexpected quote for " + base + "/" + quote);
+    }
+    return Map.entry(quote, readRate(row, base, quote));
+  }
+
+  private static <T> T fetch(Supplier<T> request, String description) {
+    try {
+      return request.get();
+    } catch (WebApplicationException failure) {
+      throw new ExchangeRateException(
+          "Frankfurter returned HTTP " + failure.getResponse().getStatus() + " for " + description,
+          failure);
+    } catch (ProcessingException failure) {
+      throw new ExchangeRateException(
+          "Could not read Frankfurter rate for " + description, failure);
     }
   }
 
-  @PreDestroy
-  void close() {
-    httpClient.shutdownNow();
-  }
-
-  private static String currencyCode(String code) {
-    if (code == null) {
-      throw new IllegalArgumentException("Currency code is required");
+  private static BigDecimal readRate(Rate row, Currency base, Currency quote) {
+    if (row == null
+        || !base.equals(row.from())
+        || !quote.equals(row.to())
+        || row.rate() == null
+        || row.rate().signum() <= 0) {
+      throw new ExchangeRateException(
+          "Frankfurter returned an invalid rate for " + base + "/" + quote);
     }
-    return Currency.getInstance(code.strip().toUpperCase(Locale.ROOT)).getCurrencyCode();
+    return row.rate();
   }
 }

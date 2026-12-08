@@ -47,14 +47,14 @@ public class BookingServiceImpl implements BookingService {
   private BookingMutationResult createInTransaction(
       DSLContext tx, UUID clientId, CreateBookingCommand command) {
 <span class="fc" id="L49">    var inventory = lockInventory(tx, command.hotelId(), command.roomId());</span>
-<span class="fc bfc" id="L50" title="All 2 branches covered.">    if (inventory.isEmpty()) return new BookingMutationResult.NotFound();</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">    if (inventory.isEmpty()) return new BookingMutationResult.NotFound();</span>
 <span class="fc" id="L51">    var locked = inventory.orElseThrow();</span>
     var booking =
 <span class="fc" id="L53">        BookingFactory.create(</span>
 <span class="fc" id="L54">            UUID.randomUUID(), clientId, command, locked.snapshot(), locked.now());</span>
-<span class="fc bfc" id="L55" title="All 2 branches covered.">    if (booking.isEmpty()) return new BookingMutationResult.Conflict();</span>
-<span class="fc bfc" id="L56" title="All 2 branches covered.">    if (repository.hasOverlap(tx, command, locked.now()))</span>
-<span class="fc" id="L57">      return new BookingMutationResult.Conflict();</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">    if (booking.isEmpty()) return new BookingMutationResult.Conflict();</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">    if (repository.hasOverlap(tx, command, locked.now()))</span>
+<span class="nc" id="L57">      return new BookingMutationResult.Conflict();</span>
 <span class="fc" id="L58">    repository.insert(tx, booking.orElseThrow());</span>
 <span class="fc" id="L59">    return new BookingMutationResult.Success(booking.orElseThrow());</span>
   }
@@ -63,7 +63,7 @@ public class BookingServiceImpl implements BookingService {
 <span class="fc" id="L63">    var hotel = hotels.lockForBooking(tx, hotelId);</span>
 <span class="pc bpc" id="L64" title="1 of 2 branches missed.">    if (hotel.isEmpty()) return Optional.empty();</span>
 <span class="fc" id="L65">    var room = rooms.lockForBooking(tx, hotelId, roomId);</span>
-<span class="fc bfc" id="L66" title="All 2 branches covered.">    if (room.isEmpty()) return Optional.empty();</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">    if (room.isEmpty()) return Optional.empty();</span>
 <span class="fc" id="L67">    var settings = hotel.orElseThrow();</span>
 <span class="fc" id="L68">    var physicalRoom = room.orElseThrow();</span>
 <span class="fc" id="L69">    var snapshot =</span>
@@ -86,9 +86,9 @@ public class BookingServiceImpl implements BookingService {
                 tx,
                 bookingId,
                 (booking, now) -&gt;
-<span class="fc bfc" id="L89" title="All 3 branches covered.">                    switch (BookingPolicy.approval(booking)) {</span>
-<span class="fc" id="L90">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
-<span class="fc" id="L91">                      case CONFLICT, FORBIDDEN -&gt; new BookingMutationResult.Conflict();</span>
+<span class="pc bpc" id="L89" title="2 of 3 branches missed.">                    switch (BookingPolicy.approval(booking)) {</span>
+<span class="nc" id="L90">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
+<span class="nc" id="L91">                      case CONFLICT, FORBIDDEN -&gt; new BookingMutationResult.Conflict();</span>
 <span class="fc" id="L92">                      case APPLY -&gt; persistLifecycle(tx, BookingPolicy.approved(booking, now));</span>
                     }),
         BookingMutationResult.TemporarilyUnavailable::new);
@@ -96,19 +96,19 @@ public class BookingServiceImpl implements BookingService {
 
   public BookingMutationResult cancel(
       UUID bookingId, BookingActor actor, CancelBookingCommand command) {
-<span class="fc" id="L99">    return transactions.execute(</span>
+<span class="nc" id="L99">    return transactions.execute(</span>
         tx -&gt;
-<span class="fc" id="L101">            changeInTransaction(</span>
+<span class="nc" id="L101">            changeInTransaction(</span>
                 tx,
                 bookingId,
                 (booking, now) -&gt;
-<span class="fc bfc" id="L105" title="All 4 branches covered.">                    switch (BookingPolicy.cancellation(booking, actor, now)) {</span>
-<span class="fc" id="L106">                      case FORBIDDEN -&gt; new BookingMutationResult.Forbidden();</span>
-<span class="fc" id="L107">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
-<span class="fc" id="L108">                      case CONFLICT -&gt; new BookingMutationResult.Conflict();</span>
+<span class="nc bnc" id="L105" title="All 4 branches missed.">                    switch (BookingPolicy.cancellation(booking, actor, now)) {</span>
+<span class="nc" id="L106">                      case FORBIDDEN -&gt; new BookingMutationResult.Forbidden();</span>
+<span class="nc" id="L107">                      case UNCHANGED -&gt; new BookingMutationResult.Success(booking);</span>
+<span class="nc" id="L108">                      case CONFLICT -&gt; new BookingMutationResult.Conflict();</span>
                       case APPLY -&gt;
-<span class="fc" id="L110">                          persistLifecycle(</span>
-<span class="fc" id="L111">                              tx, BookingPolicy.cancelled(booking, now, command.reason()));</span>
+<span class="nc" id="L110">                          persistLifecycle(</span>
+<span class="nc" id="L111">                              tx, BookingPolicy.cancelled(booking, now, command.reason()));</span>
                     }),
         BookingMutationResult.TemporarilyUnavailable::new);
   }
@@ -138,34 +138,34 @@ public class BookingServiceImpl implements BookingService {
 <span class="fc" id="L138">          var row = repository.findById(tx, bookingId);</span>
 <span class="pc bpc" id="L139" title="1 of 2 branches missed.">          if (row.isEmpty()) return new BookingLookupResult.NotFound();</span>
 <span class="fc" id="L140">          var booking = BookingPolicy.effective(row.orElseThrow(), clock.instant());</span>
-<span class="fc bfc" id="L141" title="All 2 branches covered.">          return BookingPolicy.visibleTo(booking, actor)</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">          return BookingPolicy.visibleTo(booking, actor)</span>
 <span class="fc" id="L142">              ? new BookingLookupResult.Found(booking)</span>
-<span class="fc" id="L143">              : new BookingLookupResult.Forbidden();</span>
+<span class="nc" id="L143">              : new BookingLookupResult.Forbidden();</span>
         },
         BookingLookupResult.TemporarilyUnavailable::new);
   }
 
   public BookingPageResult findPage(
       BookingActor actor, BookingSearchCriteria criteria, int offset, int limit) {
-<span class="fc" id="L150">    return transactions.execute(</span>
+<span class="nc" id="L150">    return transactions.execute(</span>
         tx -&gt; {
-<span class="fc" id="L152">          Instant now = clock.instant();</span>
-<span class="fc" id="L153">          var page =</span>
-<span class="fc" id="L154">              repository.findPage(</span>
-<span class="pc bpc" id="L155" title="1 of 2 branches missed.">                  tx, actor.worker() ? null : actor.userId(), criteria, offset, limit, now);</span>
-<span class="fc" id="L156">          var effective =</span>
-<span class="fc" id="L157">              page.bookings().stream()</span>
-<span class="fc" id="L158">                  .map(booking -&gt; BookingPolicy.effective(booking, now))</span>
-<span class="fc" id="L159">                  .toList();</span>
-<span class="fc" id="L160">          return new BookingPageResult.Success(new BookingPage(effective, page.total()));</span>
+<span class="nc" id="L152">          Instant now = clock.instant();</span>
+<span class="nc" id="L153">          var page =</span>
+<span class="nc" id="L154">              repository.findPage(</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">                  tx, actor.worker() ? null : actor.userId(), criteria, offset, limit, now);</span>
+<span class="nc" id="L156">          var effective =</span>
+<span class="nc" id="L157">              page.bookings().stream()</span>
+<span class="nc" id="L158">                  .map(booking -&gt; BookingPolicy.effective(booking, now))</span>
+<span class="nc" id="L159">                  .toList();</span>
+<span class="nc" id="L160">          return new BookingPageResult.Success(new BookingPage(effective, page.total()));</span>
         },
         BookingPageResult.TemporarilyUnavailable::new);
   }
 
   public BookingExpirationResult expireDueBookings() {
-<span class="fc" id="L166">    return transactions.execute(</span>
+<span class="nc" id="L166">    return transactions.execute(</span>
         tx -&gt;
-<span class="fc" id="L168">            new BookingExpirationResult.Success(repository.expireDueBookings(tx, clock.instant())),</span>
+<span class="nc" id="L168">            new BookingExpirationResult.Success(repository.expireDueBookings(tx, clock.instant())),</span>
         BookingExpirationResult.TemporarilyUnavailable::new);
   }
 

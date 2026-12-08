@@ -15,45 +15,45 @@ public class HotelBookingSettingsRepositoryImpl implements HotelBookingSettingsR
   private final RetryingTransactions transactions;
 
   @Inject
-<span class="fc" id="L18">  public HotelBookingSettingsRepositoryImpl(RetryingTransactions transactions) {</span>
-<span class="fc" id="L19">    this.transactions = transactions;</span>
-<span class="fc" id="L20">  }</span>
+<span class="nc" id="L18">  public HotelBookingSettingsRepositoryImpl(RetryingTransactions transactions) {</span>
+<span class="nc" id="L19">    this.transactions = transactions;</span>
+<span class="nc" id="L20">  }</span>
 
   public HotelBookingSettingsResult findByHotelId(UUID hotelId) {
-<span class="fc" id="L23">    return transactions.execute(</span>
-<span class="fc" id="L24">        tx -&gt; findInTransaction(tx, hotelId),</span>
+<span class="nc" id="L23">    return transactions.execute(</span>
+<span class="nc" id="L24">        tx -&gt; findInTransaction(tx, hotelId),</span>
         HotelBookingSettingsResult.TemporarilyUnavailable::new);
   }
 
   private static HotelBookingSettingsResult findInTransaction(DSLContext tx, UUID hotelId) {
-<span class="fc" id="L29">    var row = tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).fetchOne();</span>
-<span class="pc bpc" id="L30" title="1 of 2 branches missed.">    return row == null</span>
+<span class="nc" id="L29">    var row = tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).fetchOne();</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">    return row == null</span>
 <span class="nc" id="L31">        ? new HotelBookingSettingsResult.NotFound()</span>
-<span class="fc" id="L32">        : new HotelBookingSettingsResult.Success(settings(row));</span>
+<span class="nc" id="L32">        : new HotelBookingSettingsResult.Success(settings(row));</span>
   }
 
   public HotelBookingSettingsResult update(UUID hotelId, HotelBookingSettings settings) {
-<span class="fc" id="L36">    return transactions.execute(</span>
-<span class="fc" id="L37">        tx -&gt; updateInTransaction(tx, hotelId, settings),</span>
+<span class="nc" id="L36">    return transactions.execute(</span>
+<span class="nc" id="L37">        tx -&gt; updateInTransaction(tx, hotelId, settings),</span>
         HotelBookingSettingsResult.TemporarilyUnavailable::new);
   }
 
   private static HotelBookingSettingsResult updateInTransaction(
       DSLContext tx, UUID hotelId, HotelBookingSettings settings) {
-<span class="fc bfc" id="L43" title="All 2 branches covered.">    if (tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).forUpdate().fetchOptional().isEmpty())</span>
-<span class="fc" id="L44">      return new HotelBookingSettingsResult.NotFound();</span>
-<span class="fc" id="L45">    tx.update(HOTELS)</span>
-<span class="fc" id="L46">        .set(HOTELS.PENDING_BOOKING_EXPIRATION_SECONDS, settings.pendingBookingExpirationSeconds())</span>
-<span class="fc" id="L47">        .set(HOTELS.CHECK_IN_TIME, settings.checkInTime())</span>
-<span class="fc" id="L48">        .set(HOTELS.TIME_ZONE, settings.timeZone())</span>
-<span class="fc" id="L49">        .where(HOTELS.ID.eq(hotelId))</span>
-<span class="fc" id="L50">        .execute();</span>
-<span class="fc" id="L51">    return new HotelBookingSettingsResult.Success(settings);</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    if (tx.selectFrom(HOTELS).where(HOTELS.ID.eq(hotelId)).forUpdate().fetchOptional().isEmpty())</span>
+<span class="nc" id="L44">      return new HotelBookingSettingsResult.NotFound();</span>
+<span class="nc" id="L45">    tx.update(HOTELS)</span>
+<span class="nc" id="L46">        .set(HOTELS.PENDING_BOOKING_EXPIRATION_SECONDS, settings.pendingBookingExpirationSeconds())</span>
+<span class="nc" id="L47">        .set(HOTELS.CHECK_IN_TIME, settings.checkInTime())</span>
+<span class="nc" id="L48">        .set(HOTELS.TIME_ZONE, settings.timeZone())</span>
+<span class="nc" id="L49">        .where(HOTELS.ID.eq(hotelId))</span>
+<span class="nc" id="L50">        .execute();</span>
+<span class="nc" id="L51">    return new HotelBookingSettingsResult.Success(settings);</span>
   }
 
   private static HotelBookingSettings settings(HotelsRecord row) {
-<span class="fc" id="L55">    return new HotelBookingSettings(</span>
-<span class="fc" id="L56">        row.getPendingBookingExpirationSeconds(), row.getCheckInTime(), row.getTimeZone());</span>
+<span class="nc" id="L55">    return new HotelBookingSettings(</span>
+<span class="nc" id="L56">        row.getPendingBookingExpirationSeconds(), row.getCheckInTime(), row.getTimeZone());</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

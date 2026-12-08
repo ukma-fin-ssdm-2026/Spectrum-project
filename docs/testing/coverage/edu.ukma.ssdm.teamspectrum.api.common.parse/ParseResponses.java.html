@@ -9,13 +9,13 @@ public final class ParseResponses {
   private ParseResponses() {}
 
   public static Response badRequest(List&lt;FieldIssue&gt; issues) {
-<span class="fc" id="L12">    return Response.status(Response.Status.BAD_REQUEST)</span>
-<span class="fc" id="L13">        .entity(</span>
+<span class="nc" id="L12">    return Response.status(Response.Status.BAD_REQUEST)</span>
+<span class="nc" id="L13">        .entity(</span>
             new ValidationError(
-<span class="fc" id="L15">                issues.stream()</span>
-<span class="fc" id="L16">                    .map(issue -&gt; new ValidationError.FieldError(issue.path(), issue.message()))</span>
-<span class="fc" id="L17">                    .toList()))</span>
-<span class="fc" id="L18">        .build();</span>
+<span class="nc" id="L15">                issues.stream()</span>
+<span class="nc" id="L16">                    .map(issue -&gt; new ValidationError.FieldError(issue.path(), issue.message()))</span>
+<span class="nc" id="L17">                    .toList()))</span>
+<span class="nc" id="L18">        .build();</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

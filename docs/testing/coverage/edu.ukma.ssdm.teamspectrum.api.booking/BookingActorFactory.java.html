@@ -14,14 +14,14 @@ import java.util.UUID;
 <span class="fc" id="L14">public class BookingActorFactory {</span>
   public ParseResult&lt;BookingActor&gt; create(String subject, Set&lt;String&gt; groups) {
     try {
-<span class="fc bfc" id="L17" title="All 2 branches covered.">      if (subject != null)</span>
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">      if (subject != null)</span>
 <span class="fc" id="L18">        return new ParseResult.Valid&lt;&gt;(</span>
             new BookingActor(
-<span class="pc bpc" id="L20" title="1 of 4 branches missed.">                UUID.fromString(subject), groups != null &amp;&amp; groups.contains(Role.Values.WORKER)));</span>
-<span class="fc" id="L21">    } catch (IllegalArgumentException invalid) {</span>
+<span class="pc bpc" id="L20" title="2 of 4 branches missed.">                UUID.fromString(subject), groups != null &amp;&amp; groups.contains(Role.Values.WORKER)));</span>
+<span class="nc" id="L21">    } catch (IllegalArgumentException invalid) {</span>
       // Invalid credentials are translated to 401 by the controller.
-<span class="fc" id="L23">    }</span>
-<span class="fc" id="L24">    return new ParseResult.Invalid&lt;&gt;(List.of(new FieldIssue(&quot;subject&quot;, &quot;Invalid token subject&quot;)));</span>
+<span class="nc" id="L23">    }</span>
+<span class="nc" id="L24">    return new ParseResult.Invalid&lt;&gt;(List.of(new FieldIssue(&quot;subject&quot;, &quot;Invalid token subject&quot;)));</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

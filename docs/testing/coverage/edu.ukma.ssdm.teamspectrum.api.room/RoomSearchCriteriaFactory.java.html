@@ -33,18 +33,18 @@ public class RoomSearchCriteriaFactory {
   }
 
   public edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy mkSortBy(RoomSortBy sortBy) {
-<span class="fc bfc" id="L36" title="All 3 branches covered.">    return switch (sortBy) {</span>
+<span class="pc bpc" id="L36" title="2 of 3 branches missed.">    return switch (sortBy) {</span>
 <span class="fc" id="L37">      case null -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.PRICE_PER_NIGHT;</span>
-<span class="fc" id="L38">      case RoomNumber -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.ROOM_NUMBER;</span>
-<span class="fc" id="L39">      case PricePerNight -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.PRICE_PER_NIGHT;</span>
+<span class="nc" id="L38">      case RoomNumber -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.ROOM_NUMBER;</span>
+<span class="nc" id="L39">      case PricePerNight -&gt; edu.ukma.ssdm.teamspectrum.logic.room.RoomSortBy.PRICE_PER_NIGHT;</span>
     };
   }
 
   public edu.ukma.ssdm.teamspectrum.logic.common.SortOrder mkSortOrder(SortOrder sortOrder) {
-<span class="fc bfc" id="L44" title="All 3 branches covered.">    return switch (sortOrder) {</span>
+<span class="pc bpc" id="L44" title="2 of 3 branches missed.">    return switch (sortOrder) {</span>
 <span class="fc" id="L45">      case null -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC;</span>
-<span class="fc" id="L46">      case SortOrder.Asc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC;</span>
-<span class="fc" id="L47">      case SortOrder.Desc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.DESC;</span>
+<span class="nc" id="L46">      case SortOrder.Asc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.ASC;</span>
+<span class="nc" id="L47">      case SortOrder.Desc -&gt; edu.ukma.ssdm.teamspectrum.logic.common.SortOrder.DESC;</span>
     };
   }
 }

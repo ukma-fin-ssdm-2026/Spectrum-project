@@ -46,8 +46,8 @@ public class AuthController {
   public Response register(@Valid @NotNull RegisterRequest request) {
     try {
 <span class="fc" id="L48">      return authResponse(Response.Status.CREATED, authService.register(request));</span>
-<span class="fc" id="L49">    } catch (EmailAlreadyRegisteredException e) {</span>
-<span class="fc" id="L50">      return Response.status(Response.Status.CONFLICT).build();</span>
+<span class="nc" id="L49">    } catch (EmailAlreadyRegisteredException e) {</span>
+<span class="nc" id="L50">      return Response.status(Response.Status.CONFLICT).build();</span>
     }
   }
 
@@ -66,8 +66,8 @@ public class AuthController {
   public Response login(@Valid @NotNull LoginRequest request) {
     try {
 <span class="fc" id="L68">      return authResponse(Response.Status.OK, authService.login(request));</span>
-<span class="fc" id="L69">    } catch (InvalidCredentialsException e) {</span>
-<span class="fc" id="L70">      return Response.status(Response.Status.UNAUTHORIZED).build();</span>
+<span class="nc" id="L69">    } catch (InvalidCredentialsException e) {</span>
+<span class="nc" id="L70">      return Response.status(Response.Status.UNAUTHORIZED).build();</span>
     }
   }
 

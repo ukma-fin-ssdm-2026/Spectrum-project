@@ -14,18 +14,18 @@ import java.util.UUID;
 <span class="fc" id="L14">public class BookingSearchCriteriaFactory {</span>
   public ParseResult&lt;BookingPageQuery&gt; create(
       UUID hotelId, BookingStatus status, PaginationParams pagination) {
-<span class="fc" id="L17">    var issues = new ArrayList&lt;FieldIssue&gt;();</span>
-<span class="fc bfc" id="L18" title="All 2 branches covered.">    if (pagination.page() &lt; 0)</span>
-<span class="fc" id="L19">      issues.add(new FieldIssue(&quot;page&quot;, &quot;must be greater than or equal to 0&quot;));</span>
-<span class="fc bfc" id="L20" title="All 4 branches covered.">    if (pagination.limit() &lt; 1 || pagination.limit() &gt; 100)</span>
-<span class="fc" id="L21">      issues.add(new FieldIssue(&quot;limit&quot;, &quot;must be between 1 and 100&quot;));</span>
-<span class="fc" id="L22">    long offset = (long) pagination.page() * pagination.limit();</span>
-<span class="fc bfc" id="L23" title="All 2 branches covered.">    if (offset &gt; Integer.MAX_VALUE)</span>
-<span class="fc" id="L24">      issues.add(new FieldIssue(&quot;page&quot;, &quot;Pagination offset is too large&quot;));</span>
-<span class="fc bfc" id="L25" title="All 2 branches covered.">    if (!issues.isEmpty()) return new ParseResult.Invalid&lt;&gt;(issues);</span>
-<span class="fc" id="L26">    return new ParseResult.Valid&lt;&gt;(</span>
+<span class="nc" id="L17">    var issues = new ArrayList&lt;FieldIssue&gt;();</span>
+<span class="nc bnc" id="L18" title="All 2 branches missed.">    if (pagination.page() &lt; 0)</span>
+<span class="nc" id="L19">      issues.add(new FieldIssue(&quot;page&quot;, &quot;must be greater than or equal to 0&quot;));</span>
+<span class="nc bnc" id="L20" title="All 4 branches missed.">    if (pagination.limit() &lt; 1 || pagination.limit() &gt; 100)</span>
+<span class="nc" id="L21">      issues.add(new FieldIssue(&quot;limit&quot;, &quot;must be between 1 and 100&quot;));</span>
+<span class="nc" id="L22">    long offset = (long) pagination.page() * pagination.limit();</span>
+<span class="nc bnc" id="L23" title="All 2 branches missed.">    if (offset &gt; Integer.MAX_VALUE)</span>
+<span class="nc" id="L24">      issues.add(new FieldIssue(&quot;page&quot;, &quot;Pagination offset is too large&quot;));</span>
+<span class="nc bnc" id="L25" title="All 2 branches missed.">    if (!issues.isEmpty()) return new ParseResult.Invalid&lt;&gt;(issues);</span>
+<span class="nc" id="L26">    return new ParseResult.Valid&lt;&gt;(</span>
         new BookingPageQuery(
-<span class="fc" id="L28">            new BookingSearchCriteria(hotelId, null, status), (int) offset, pagination.limit()));</span>
+<span class="nc" id="L28">            new BookingSearchCriteria(hotelId, null, status), (int) offset, pagination.limit()));</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

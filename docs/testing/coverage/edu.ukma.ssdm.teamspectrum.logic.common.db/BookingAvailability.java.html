@@ -32,7 +32,7 @@ public final class BookingAvailability {
   }
 
   public static Condition expired(Instant now) {
-<span class="fc" id="L35">    return BOOKINGS.STATUS.eq(BookingStatus.PENDING).and(BOOKINGS.EXPIRES_AT.le(timestamp(now)));</span>
+<span class="nc" id="L35">    return BOOKINGS.STATUS.eq(BookingStatus.PENDING).and(BOOKINGS.EXPIRES_AT.le(timestamp(now)));</span>
   }
 
   public static Condition blocking(

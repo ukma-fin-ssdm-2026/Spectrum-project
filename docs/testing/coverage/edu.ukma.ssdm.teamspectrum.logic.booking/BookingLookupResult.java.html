@@ -4,10 +4,10 @@ package edu.ukma.ssdm.teamspectrum.logic.booking;
 public sealed interface BookingLookupResult {
 <span class="fc" id="L5">  record Found(BookingRecord booking) implements BookingLookupResult {}</span>
 
-<span class="fc" id="L7">  record NotFound() implements BookingLookupResult {}</span>
+<span class="nc" id="L7">  record NotFound() implements BookingLookupResult {}</span>
 
-<span class="fc" id="L9">  record Forbidden() implements BookingLookupResult {}</span>
+<span class="nc" id="L9">  record Forbidden() implements BookingLookupResult {}</span>
 
-<span class="fc" id="L11">  record TemporarilyUnavailable() implements BookingLookupResult {}</span>
+<span class="nc" id="L11">  record TemporarilyUnavailable() implements BookingLookupResult {}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

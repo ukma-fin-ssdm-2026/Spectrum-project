@@ -10,16 +10,16 @@ public class HotelBookingSettingsServiceImpl implements HotelBookingSettingsServ
   private final HotelBookingSettingsRepository repository;
 
   @Inject
-<span class="fc" id="L13">  public HotelBookingSettingsServiceImpl(HotelBookingSettingsRepository repository) {</span>
-<span class="fc" id="L14">    this.repository = repository;</span>
-<span class="fc" id="L15">  }</span>
+<span class="nc" id="L13">  public HotelBookingSettingsServiceImpl(HotelBookingSettingsRepository repository) {</span>
+<span class="nc" id="L14">    this.repository = repository;</span>
+<span class="nc" id="L15">  }</span>
 
   public HotelBookingSettingsResult findByHotelId(UUID hotelId) {
-<span class="fc" id="L18">    return repository.findByHotelId(hotelId);</span>
+<span class="nc" id="L18">    return repository.findByHotelId(hotelId);</span>
   }
 
   public HotelBookingSettingsResult update(UUID hotelId, HotelBookingSettings settings) {
-<span class="fc" id="L22">    return repository.update(hotelId, settings);</span>
+<span class="nc" id="L22">    return repository.update(hotelId, settings);</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
