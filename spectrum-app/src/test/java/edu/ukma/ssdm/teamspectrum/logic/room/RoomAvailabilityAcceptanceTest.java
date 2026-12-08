@@ -1,6 +1,7 @@
 /* (C)2026 */
 package edu.ukma.ssdm.teamspectrum.logic.room;
 
+import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Amenities.AMENITIES;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Bookings.BOOKINGS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.Hotels.HOTELS;
 import static edu.ukma.ssdm.teamspectrum.db.jooq.tables.RoomAmenities.ROOM_AMENITIES;
@@ -55,6 +56,11 @@ class RoomAvailabilityAcceptanceTest {
 
   @BeforeEach
   void setUp() {
+    dsl.insertInto(AMENITIES, AMENITIES.NAME)
+        .values("wifi")
+        .values("pool")
+        .onConflictDoNothing()
+        .execute();
     when(clock.instant()).thenReturn(NOW);
     when(clock.getZone()).thenReturn(ZoneOffset.UTC);
     hotelId = UUID.randomUUID();

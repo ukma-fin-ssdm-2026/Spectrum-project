@@ -95,6 +95,13 @@ public class HotelController {
   }
 
   @GET
+  @Path("/amenities")
+  @Operation(summary = "Fetch all amenities")
+  public AmenitiesResponse getAmenities() {
+    return new AmenitiesResponse(hotelService.listAmenities());
+  }
+
+  @GET
   @Path("/{hotelId}")
   @Operation(
       summary = "Fetch a hotel by ID",

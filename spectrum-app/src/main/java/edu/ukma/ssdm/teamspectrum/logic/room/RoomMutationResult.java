@@ -6,6 +6,7 @@ public sealed interface RoomMutationResult
         RoomMutationResult.NotFound,
         RoomMutationResult.RoomNumberConflict,
         RoomMutationResult.BookingConflict,
+        RoomMutationResult.UnknownAmenities,
         RoomMutationResult.TemporarilyUnavailable {
   record Success(RoomRecord room) implements RoomMutationResult {}
 
@@ -14,6 +15,8 @@ public sealed interface RoomMutationResult
   record RoomNumberConflict() implements RoomMutationResult {}
 
   record BookingConflict() implements RoomMutationResult {}
+
+  record UnknownAmenities() implements RoomMutationResult {}
 
   record TemporarilyUnavailable() implements RoomMutationResult {}
 }

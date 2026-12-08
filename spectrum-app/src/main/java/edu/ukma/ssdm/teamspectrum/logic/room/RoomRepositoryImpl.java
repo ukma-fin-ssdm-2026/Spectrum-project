@@ -168,6 +168,14 @@ public class RoomRepositoryImpl implements RoomRepository {
   }
 
   @Override
+  public List<UUID> findAmenityIds(DSLContext tx, Set<String> names) {
+    return tx.select(AMENITIES.ID)
+        .from(AMENITIES)
+        .where(AMENITIES.NAME.in(names))
+        .fetch(AMENITIES.ID);
+  }
+
+  @Override
   public List<UUID> upsertAmenities(DSLContext tx, Set<String> names) {
     // Consistent ordering prevents bulk upserts from locking common amenities in opposite orders.
     var rows = names.stream().sorted().map(DSL::row).toList();

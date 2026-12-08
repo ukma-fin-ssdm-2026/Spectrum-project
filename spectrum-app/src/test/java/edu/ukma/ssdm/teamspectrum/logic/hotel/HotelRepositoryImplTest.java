@@ -56,12 +56,26 @@ class HotelRepositoryImplTest {
   @InjectMock ExchangeRateClient exchangeRates;
 
   @BeforeEach
+  void setUp() {
+    cleanUp();
+    dsl.insertInto(AMENITIES, AMENITIES.NAME).values("wifi").values("pool").execute();
+  }
+
   @AfterEach
   void cleanUp() {
     dsl.deleteFrom(ROOM_AMENITIES).execute();
     dsl.deleteFrom(ROOMS).execute();
     dsl.deleteFrom(HOTELS).execute();
     dsl.deleteFrom(AMENITIES).execute();
+  }
+
+  @Test
+  void getAmenitiesReturnsEntireCatalogInNameOrder() {
+    given()
+        .get("/v1/api/hotels/amenities")
+        .then()
+        .statusCode(200)
+        .body("items", is(List.of("pool", "wifi")));
   }
 
   @Test

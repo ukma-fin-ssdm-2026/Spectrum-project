@@ -7,6 +7,7 @@ import edu.ukma.ssdm.teamspectrum.logic.currency.CurrencyFetchResult.CurrencyFet
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +66,11 @@ public class HotelServiceImpl implements HotelService {
     return repository.add(hotel)
         ? new HotelMutationResult.Success(hotel)
         : new HotelMutationResult.NameConflict();
+  }
+
+  @Override
+  public List<String> listAmenities() {
+    return repository.listAmenities();
   }
 
   @Override

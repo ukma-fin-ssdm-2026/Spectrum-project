@@ -21,6 +21,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.List;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -72,6 +73,7 @@ public class RoomController {
           Response.status(Response.Status.CONFLICT).build();
       case RoomMutationResult.BookingConflict ignored ->
           Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.UnknownAmenities ignored -> unknownAmenities();
       case RoomMutationResult.TemporarilyUnavailable ignored ->
           ServiceUnavailableResponse.retryLater();
       case RoomMutationResult.NotFound ignored ->
@@ -108,11 +110,19 @@ public class RoomController {
           Response.status(Response.Status.CONFLICT).build();
       case RoomMutationResult.BookingConflict ignored ->
           Response.status(Response.Status.CONFLICT).build();
+      case RoomMutationResult.UnknownAmenities ignored -> unknownAmenities();
       case RoomMutationResult.TemporarilyUnavailable ignored ->
           ServiceUnavailableResponse.retryLater();
       case RoomMutationResult.NotFound ignored ->
           Response.status(Response.Status.NOT_FOUND).build();
     };
+  }
+
+  private static Response unknownAmenities() {
+    var error = new ValidationError.FieldError("amenities", "Select amenities from the catalog");
+    return Response.status(Response.Status.BAD_REQUEST)
+        .entity(new ValidationError(List.of(error)))
+        .build();
   }
 
   @GET

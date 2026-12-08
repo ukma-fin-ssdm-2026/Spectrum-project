@@ -91,14 +91,22 @@ public class RoomServiceImpl implements RoomService {
 
   private RoomMutationResult createInTransaction(
       DSLContext tx, UUID hotelId, CreateRoomCommand request) {
+    var names = request.amenities();
+    var amenityIds = names.isEmpty() ? List.<UUID>of() : repository.findAmenityIds(tx, names);
+    if (amenityIds.size() != names.size()) {
+      return new RoomMutationResult.UnknownAmenities();
+    }
+
     var inserted = repository.insert(tx, hotelId, request);
     if (inserted.isEmpty()) {
       return new RoomMutationResult.RoomNumberConflict();
     }
 
     var room = inserted.orElseThrow();
-    insertAmenities(tx, room, request.amenities());
-    return new RoomMutationResult.Success(room.withAmenities(request.amenities()));
+    if (!amenityIds.isEmpty()) {
+      repository.insertRoomAmenities(tx, room.id(), room.hotelId(), amenityIds);
+    }
+    return new RoomMutationResult.Success(room.withAmenities(names));
   }
 
   @Override

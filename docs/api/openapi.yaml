@@ -38,6 +38,13 @@ components:
           - 34
           maximum: 100
           minimum: 1
+    AmenitiesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: string
     AuthResponse:
       type: object
       properties:
@@ -513,6 +520,21 @@ components:
       - SINGLE
       - DOUBLE
       - SUITE
+    SessionResponse:
+      type: object
+      properties:
+        email:
+          type: string
+          examples:
+          - worker@example.com
+        role:
+          type: string
+          examples:
+          - WORKER
+          enum:
+          - CLIENT
+          - WORKER
+          - ADMIN
     SortOrder:
       type: string
       enum:
@@ -654,6 +676,7 @@ paths:
         schema:
           type: integer
           format: int32
+          maximum: 21474836
           minimum: 0
           default: 0
       - name: status
@@ -920,6 +943,7 @@ paths:
         schema:
           type: integer
           format: int32
+          maximum: 21474836
           minimum: 0
           default: 0
       - name: sortBy
@@ -979,6 +1003,18 @@ paths:
       - SecurityScheme:
         - WORKER
         - ADMIN
+  /v1/api/hotels/amenities:
+    get:
+      summary: Fetch all amenities
+      tags:
+      - Hotels
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AmenitiesResponse"
   /v1/api/hotels/{hotelId}:
     get:
       summary: Fetch a hotel by ID
@@ -1137,6 +1173,7 @@ paths:
         schema:
           type: integer
           format: int32
+          maximum: 21474836
           minimum: 0
           default: 0
       - example: ACTIVE
@@ -1304,6 +1341,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationError"
+  /v1/api/session:
+    delete:
+      summary: Log out
+      description: Expires the auth cookie
+      tags:
+      - Authentication
+      responses:
+        "204":
+          description: Logged out
+    get:
+      summary: Get the logged-in user
+      tags:
+      - Authentication
+      responses:
+        "200":
+          description: The user of the auth cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401":
+          description: Not logged in
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme: []
   /v1/auth/login:
     post:
       summary: Log in and receive an access token
@@ -1386,7 +1449,7 @@ paths:
           description: "Invitation is invalid, expired, or already used"
 info:
   title: spectrum-app API
-  version: 0.3.0
+  version: 0.4.1
 servers:
 - url: http://localhost:8080
   description: Auto generated value

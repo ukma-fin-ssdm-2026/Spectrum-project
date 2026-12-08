@@ -61,12 +61,35 @@ class RoomRepositoryTest {
   @Inject DSLContext dsl;
 
   @BeforeEach
+  void setUp() {
+    cleanUp();
+    dsl.insertInto(AMENITIES, AMENITIES.NAME).values("wifi").values(AMENITY_POOL).execute();
+  }
+
   @AfterEach
   void cleanUp() {
     dsl.deleteFrom(ROOM_AMENITIES).execute();
     dsl.deleteFrom(ROOMS).execute();
     dsl.deleteFrom(HOTELS).execute();
     dsl.deleteFrom(AMENITIES).execute();
+  }
+
+  @Test
+  void createRejectsUnknownAmenitiesWithoutInsertingRoomOrCatalogEntry() {
+    var hotel = hotel();
+    hotelRepository.add(hotel);
+    var request =
+        room(
+            ROOM_NUMBER_101,
+            RoomType.DOUBLE,
+            PRICE_125_50,
+            RoomStatus.ACTIVE,
+            Set.of("wifi", "unknown-amenity"));
+
+    assertInstanceOf(
+        RoomMutationResult.UnknownAmenities.class, service.create(hotel.id(), request));
+    assertTrue(service.findById(hotel.id(), request.roomId()).isEmpty());
+    assertEquals(List.of(AMENITY_POOL, "wifi"), hotelRepository.listAmenities());
   }
 
   @Test
