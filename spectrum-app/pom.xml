@@ -25,7 +25,7 @@
         <jacoco-plugin.version>0.8.14</jacoco-plugin.version>
         <jooq.version>3.21.9</jooq.version>
         <spotless.ratchetFrom>origin/main</spotless.ratchetFrom>
-        <flyway.version>12.0.0</flyway.version>
+        <flyway.version>13.13.0</flyway.version>
         <postgresql-driver.version>42.7.13</postgresql-driver.version>
         <jooq.codegen.url>jdbc:postgresql://localhost:5433/spectrum</jooq.codegen.url>
         <jooq.codegen.username>spectrum</jooq.codegen.username>
