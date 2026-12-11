@@ -19,7 +19,7 @@
         <frontend-plugin.version>1.15.4</frontend-plugin.version>
         <!-- Node used to build the React web client (src/main/webui); downloaded by the build -->
         <node.version>v24.19.0</node.version>
-        <surefire-plugin.version>3.5.6</surefire-plugin.version>
+        <surefire-plugin.version>3.6.1</surefire-plugin.version>
         <spotbugs.version>4.10.4</spotbugs.version>
         <spotbugs-plugin.version>4.10.4.1</spotbugs-plugin.version>
         <jacoco-plugin.version>0.8.14</jacoco-plugin.version>
