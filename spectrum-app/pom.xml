@@ -23,7 +23,7 @@
         <spotbugs.version>4.10.4</spotbugs.version>
         <spotbugs-plugin.version>4.10.4.1</spotbugs-plugin.version>
         <jacoco-plugin.version>0.8.14</jacoco-plugin.version>
-        <jooq.version>3.21.9</jooq.version>
+        <jooq.version>3.21.10</jooq.version>
         <spotless.ratchetFrom>origin/main</spotless.ratchetFrom>
         <flyway.version>12.0.0</flyway.version>
         <postgresql-driver.version>42.7.13</postgresql-driver.version>
